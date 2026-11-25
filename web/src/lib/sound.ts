@@ -1,7 +1,7 @@
 import { getSettings } from "./settings";
 
 /**
- * Action sounds are made in the browser with Web Audio; the focus sound plays pendulum
+ * Action sounds are made in the browser with Web Audio; the focus sound plays ticker
  * pieces that ship with the app. Nothing is loaded from elsewhere. Sound is decoration
  * only, so every failure is swallowed.
  */
@@ -120,38 +120,36 @@ export function playChime(): void {
 }
 
 /**
- * The focus sound is a set of calm pendulum pieces with quiet stretches of their own. They
- * ship with the app in `public/sounds`. A session plays them one after another in a shuffled
- * order that suits the time of day, with a short pause between pieces.
+ * The focus sound is four "ticker" pieces that ship with the app in `public/sounds`: only a
+ * light ci-ki rhythm, no bass, drums or melody, composed for ellma with
+ * `docs/sound/compose-ticker.py` (day, night, bright and deep variants). A session opens with
+ * the piece of its time of day, then plays the ones that suit the hour in a shuffled order,
+ * with a short pause between pieces.
  */
-export const PENDULUM_TRACKS = [
-  "pendulum",
-  "bright",
-  "melodic",
-  "vintage",
-  "warm",
-  "night",
-] as const;
-export type PendulumTrack = (typeof PENDULUM_TRACKS)[number];
+export const FOCUS_TRACKS = ["ticker", "bright", "deep", "night"] as const;
+export type FocusTrack = (typeof FOCUS_TRACKS)[number];
 
-const TRACK_FILES: Record<PendulumTrack, string> = {
-  pendulum: "pendulum.mp3",
-  bright: "pendulum-bright.mp3",
-  melodic: "pendulum-melodic.mp3",
-  vintage: "pendulum-vintage.mp3",
-  warm: "pendulum-warm.mp3",
-  night: "pendulum-night.mp3",
+const TRACK_FILES: Record<FocusTrack, string> = {
+  ticker: "ticker.mp3",
+  bright: "ticker-bright.mp3",
+  deep: "ticker-deep.mp3",
+  night: "ticker-night.mp3",
 };
 
-/** Brighter pieces in the morning, softer ones in the evening and at night. */
-export function tracksForHour(hour: number): PendulumTrack[] {
+/** Brighter pieces in the morning, deeper and softer ones in the evening and at night. */
+export function tracksForHour(hour: number): FocusTrack[] {
   if (hour >= 5 && hour < 11) {
-    return ["bright", "pendulum", "melodic", "warm"];
+    return ["bright", "ticker"];
   }
   if (hour >= 11 && hour < 18) {
-    return ["pendulum", "melodic", "vintage", "bright", "warm"];
+    return ["ticker", "bright", "deep"];
   }
-  return ["night", "warm", "vintage"];
+  return ["night", "deep"];
+}
+
+/** Every session opens with the first piece of its time of day. */
+export function openingTrack(hour: number): FocusTrack {
+  return tracksForHour(hour)[0] ?? "ticker";
 }
 
 /** The pieces are levelled alike, and louder than the old recordings; this keeps them soft. */
@@ -178,16 +176,16 @@ function recording(output: AudioContext, file: string): Promise<AudioBuffer | nu
 
 type Ambience = { gain: GainNode; stop: () => void };
 let ambience: Ambience | null = null;
-let currentTrack: PendulumTrack | null = null;
+let currentTrack: FocusTrack | null = null;
 const trackListeners = new Set<() => void>();
 
-function setCurrentTrack(track: PendulumTrack | null): void {
+function setCurrentTrack(track: FocusTrack | null): void {
   currentTrack = track;
   trackListeners.forEach((listener) => listener());
 }
 
 /** The piece that is playing (or about to), for the caption in focus mode. */
-export function playingTrack(): PendulumTrack | null {
+export function playingTrack(): FocusTrack | null {
   return currentTrack;
 }
 
@@ -223,22 +221,26 @@ export function startAmbience(): void {
     const sources = new Set<AudioBufferSourceNode>();
     const timers = new Set<number>();
     let stopped = false;
-    let queue: PendulumTrack[] = [];
-    let previous: PendulumTrack | null = null;
+    let queue: FocusTrack[] = [];
+    let previous: FocusTrack | null = null;
 
-    const nextTrack = (at: Date): PendulumTrack => {
+    const nextTrack = (at: Date): FocusTrack => {
+      if (previous === null) {
+        previous = openingTrack(at.getHours());
+        return previous;
+      }
       if (queue.length === 0) {
         queue = shuffled(tracksForHour(at.getHours()));
         // Never the same piece twice in a row across a reshuffle.
         if (queue[0] === previous && queue.length > 1) {
-          queue.push(queue.shift() as PendulumTrack);
+          queue.push(queue.shift() as FocusTrack);
         }
       }
-      previous = queue.shift() ?? "pendulum";
+      previous = queue.shift() ?? "ticker";
       return previous;
     };
 
-    const play = (buffer: AudioBuffer, at: number, track: PendulumTrack) => {
+    const play = (buffer: AudioBuffer, at: number, track: FocusTrack) => {
       const source = output.createBufferSource();
       source.buffer = buffer;
       source.connect(gain);

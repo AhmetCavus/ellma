@@ -635,12 +635,10 @@ export const de: Copy = {
     taskCompleted: "Aufgabe erledigt. Gut verdient.",
     open: "Fokusmodus öffnen",
     scenes: {
-      pendulum: "Pendel",
-      bright: "Pendel · hell",
-      melodic: "Pendel · melodisch",
-      vintage: "Pendel · alt",
-      warm: "Pendel · warm",
-      night: "Pendel · Nacht",
+      ticker: "Ticker",
+      bright: "Ticker · hell",
+      deep: "Ticker · tief",
+      night: "Ticker · Nacht",
     },
     muteSound: "Fokusklang stummschalten",
     unmuteSound: "Fokusklang abspielen",
@@ -692,7 +690,7 @@ export const de: Copy = {
       },
       ambience: {
         title: "Fokusklang",
-        text: "Ruhige Pendelstücke mit stillen Pausen, morgens heller und nachts sanfter. Du kannst ihn auch im Fokusmodus stummschalten.",
+        text: "Ein leichter Ci-ki-Rhythmus und sonst nichts, morgens heller, abends und nachts tiefer und sanfter. Du kannst ihn auch im Fokusmodus stummschalten.",
       },
       notificationSounds: {
         title: "Benachrichtigungstöne",

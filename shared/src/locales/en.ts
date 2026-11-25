@@ -619,12 +619,10 @@ export const en = {
     taskCompleted: "Task done. Well earned.",
     open: "Open focus mode",
     scenes: {
-      pendulum: "Pendulum",
-      bright: "Pendulum · bright",
-      melodic: "Pendulum · melodic",
-      vintage: "Pendulum · vintage",
-      warm: "Pendulum · warm",
-      night: "Pendulum · night",
+      ticker: "Ticker",
+      bright: "Ticker · bright",
+      deep: "Ticker · deep",
+      night: "Ticker · night",
     },
     muteSound: "Mute the focus sound",
     unmuteSound: "Play the focus sound",
@@ -674,7 +672,7 @@ export const en = {
       },
       ambience: {
         title: "Focus sound",
-        text: "Calm pendulum pieces with quiet pauses, brighter in the morning and softer at night. You can also mute it in focus mode.",
+        text: "A light ci-ki rhythm and nothing else, crisper in the morning and deeper and softer at night. You can also mute it in focus mode.",
       },
       notificationSounds: {
         title: "Notification sounds",
