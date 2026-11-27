@@ -15,6 +15,19 @@ if (process.env.NODE_ENV === "production" && new URL(process.env.DB_URI).pathnam
   throw new Error("Production must use the ellma logical database on shared-mongo.");
 }
 
+// The model is chosen once, by the operator; every assistant request goes through it.
+{
+  const { modelSettings, createChatProvider } = await import("./assistant/model/config.js");
+  const { useChatProvider } = await import("./assistant/model/provider.js");
+  const { settings, problems } = modelSettings(process.env);
+  if (!settings || problems.length > 0) {
+    throw new Error(`ellma model configuration: ${problems.join("; ")}.`);
+  }
+  const provider = createChatProvider(settings);
+  useChatProvider(provider);
+  console.log(`ellma model: ${provider.description}`);
+}
+
 const express = (await import("express")).default;
 const { Yappio } = await import("yappio");
 const { installBoundaryFirst } = await import("./platform/boundary.js");

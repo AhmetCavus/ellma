@@ -10,7 +10,7 @@ import {
 import { z } from "zod";
 import * as accounts from "../account/account.repository.js";
 import { clearTwoFactor, sendRecoveryMail } from "../account/account.service.js";
-import { ollamaSettings } from "../assistant/ollama.client.js";
+import { cachedAvailability, chatProvider } from "../assistant/model/provider.js";
 import AccountSecurityModel from "../models/accountSecurity.model.js";
 import AssistantMessageModel from "../models/assistantMessage.model.js";
 import DailyNoteModel from "../models/dailyNote.model.js";
@@ -29,17 +29,6 @@ type OwnerRow = { _id: string; count: number; seconds?: number; last?: Date | nu
 
 function roleOf(profile: ProfileRecord): Role {
   return roleSchema.catch("user").parse(profile.role);
-}
-
-async function modelReachable(): Promise<boolean> {
-  try {
-    const response = await fetch(`${ollamaSettings().url}/api/version`, {
-      signal: AbortSignal.timeout(2000),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
 }
 
 /** Totals only: the panel never shows what a person wrote, planned or said to Ellma. */
@@ -76,7 +65,7 @@ export async function overview(): Promise<AdminOverview> {
       TaskModel.model.distinct("ownerId", { createdAt: { $gte: since } }),
       AssistantMessageModel.model.distinct("ownerId", { createdAt: { $gte: since } }),
     ]),
-    modelReachable(),
+    cachedAvailability(),
   ]);
   const recentMs = focus.find((row) => row._id)?.ms ?? 0;
   const earlierMs = focus.find((row) => !row._id)?.ms ?? 0;
@@ -94,7 +83,9 @@ export async function overview(): Promise<AdminOverview> {
     assistantMessages,
     system: {
       version,
-      model: ollamaSettings().model,
+      model: chatProvider().modelId,
+      modelSource: chatProvider().description,
+      modelHosting: chatProvider().hosting,
       modelReachable: reachable,
       mailConfigured: mailConfigured(),
     },

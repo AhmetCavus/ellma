@@ -6,7 +6,7 @@ import { createTask, updateTask } from "../tasks/task.service.js";
 import { logSession, startFocus } from "../focus/focus.service.js";
 import type { Snapshot } from "./assistant.context.js";
 import { bestMatch, resolveDate, resolveDeadline } from "./matching.js";
-import type { OllamaTool, OllamaToolCall } from "./ollama.client.js";
+import type { ChatTool, ToolCall } from "./model/provider.js";
 
 const text = (description: string) => ({ type: "string", description });
 const number = (description: string) => ({ type: "number", description });
@@ -15,7 +15,7 @@ const tool = (
   description: string,
   properties: Record<string, unknown>,
   required: string[] = [],
-): OllamaTool => ({
+): ChatTool => ({
   type: "function",
   function: { name, description, parameters: { type: "object", properties, required } },
 });
@@ -23,7 +23,7 @@ const tool = (
 const DATE_HINT =
   'Day as "today", "tomorrow", a weekday name or YYYY-MM-DD. Omit to leave unplanned.';
 
-export const ASSISTANT_TOOLS: OllamaTool[] = [
+export const ASSISTANT_TOOLS: ChatTool[] = [
   tool(
     "create_goal",
     "Create a new long-term goal for the user once they have described it.",
@@ -135,7 +135,7 @@ function action(kind: AssistantAction["kind"], label: string, targetId: string |
 }
 
 /** Executes one model tool call. Every write goes through the same services as the UI. */
-export async function runTool(call: OllamaToolCall, context: Context): Promise<ToolOutcome> {
+export async function runTool(call: ToolCall, context: Context): Promise<ToolOutcome> {
   const args = call.function.arguments;
   const { ownerId, clock, snapshot } = context;
   switch (call.function.name) {

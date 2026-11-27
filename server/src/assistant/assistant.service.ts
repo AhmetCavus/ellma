@@ -17,7 +17,7 @@ import { EllmaError } from "../platform/errors.js";
 import { buildSnapshot } from "./assistant.context.js";
 import { dailyNotePrompt, snapshotMessage, systemPrompt } from "./assistant.prompt.js";
 import { ASSISTANT_TOOLS, runTool } from "./assistant.tools.js";
-import { completeChat, streamChat, type OllamaMessage } from "./ollama.client.js";
+import { chatProvider, completeChat, type ChatMessage } from "./model/provider.js";
 
 type AssistantPage = (typeof ASSISTANT_PAGES)[number];
 
@@ -50,7 +50,7 @@ export async function clearMessages(ownerId: string) {
   return { cleared: result.deletedCount };
 }
 
-function historyForModel(messages: AssistantMessage[]): OllamaMessage[] {
+function historyForModel(messages: AssistantMessage[]): ChatMessage[] {
   return messages.slice(-ASSISTANT_LIMITS.historyMessages).map((message) =>
     message.role === "user"
       ? { role: "user", content: message.content }
@@ -105,7 +105,7 @@ export async function chat(
     });
     const snapshot = await buildSnapshot(account, request);
     const viewGoal = snapshot.goals.find((goal) => goal.id === request.view?.goalId) ?? null;
-    const messages: OllamaMessage[] = [
+    const messages: ChatMessage[] = [
       { role: "system", content: systemPrompt(request.locale) },
       ...historyForModel(history),
       {
@@ -123,7 +123,7 @@ export async function chat(
     for (let round = 0; round < ASSISTANT_LIMITS.toolRounds; round++) {
       // The last round withholds tools so the model has to answer in words.
       const tools = round < ASSISTANT_LIMITS.toolRounds - 1 ? ASSISTANT_TOOLS : [];
-      const stream = streamChat(messages, tools, signal);
+      const stream = chatProvider().streamChat(messages, tools, signal);
       let text = "";
       let next = await stream.next();
       while (!next.done) {
@@ -131,22 +131,35 @@ export async function chat(
         emit({ type: "token", text: next.value });
         next = await stream.next();
       }
-      const toolCalls = next.value;
+      // Every call needs an id so its result can be matched; Ollama gives none.
+      const toolCalls = next.value.toolCalls.map((call, index) => ({
+        ...call,
+        id: call.id ?? `call_${round}_${index}`,
+      }));
       reply += text;
       if (toolCalls.length === 0) {
         break;
       }
-      messages.push({ role: "assistant", content: text, tool_calls: toolCalls });
-      for (const call of toolCalls.slice(0, 5)) {
-        const outcome = await runTool(call, {
-          ownerId: account.id,
-          clock: request,
-          snapshot,
-          viewGoal,
-        }).catch((error: unknown) => ({
-          result: { error: error instanceof EllmaError ? error.message : "failed" },
-          action: null,
-        }));
+      messages.push({
+        role: "assistant",
+        content: text,
+        tool_calls: toolCalls,
+        ...(next.value.replay === undefined ? {} : { replay: next.value.replay }),
+      });
+      for (const [index, call] of toolCalls.entries()) {
+        // At most five actions per round; the rest still need an answer for the model.
+        const outcome =
+          index >= 5
+            ? { result: { error: "too_many_calls" }, action: null }
+            : await runTool(call, {
+                ownerId: account.id,
+                clock: request,
+                snapshot,
+                viewGoal,
+              }).catch((error: unknown) => ({
+                result: { error: error instanceof EllmaError ? error.message : "failed" },
+                action: null,
+              }));
         if (outcome.action) {
           actions.push(outcome.action);
           emit({ type: "action", action: outcome.action });
@@ -154,6 +167,7 @@ export async function chat(
         messages.push({
           role: "tool",
           tool_name: call.function.name,
+          tool_call_id: call.id,
           content: JSON.stringify(outcome.result),
         });
       }

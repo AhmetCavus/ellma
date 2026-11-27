@@ -763,6 +763,10 @@ export const en = {
       model: "AI model",
       modelUp: "reachable",
       modelDown: "not reachable",
+      modelLocal: "on your own servers",
+      modelExternal: "outside provider",
+      modelHint:
+        "Set in the server's .env: LLM_PROVIDER (local, openai or claude) and LLM_MODEL. Restart ellma-api to switch.",
       mail: "Email",
       mailOn: "configured",
       mailOff: "not configured, so password reset by email is off",
@@ -864,6 +868,7 @@ export const en = {
           ],
         },
         {
+          id: "model",
           title: "The AI model",
           body: [
             "ellma's answers come from an open-weight language model that runs on the same server. What you say or write to ellma, and the goals she needs to answer, are not sent to an external AI provider and are not used to train models.",
@@ -985,6 +990,20 @@ export const en = {
     },
   },
 
+  /** Texts for an installation whose operator chose an outside AI provider (LLM_PROVIDER). */
+  hosting: {
+    facts: (vendor: string) => [`Answers from a ${vendor} model`, "Your data on our own server"],
+    privacyItem: (vendor: string) => ({
+      title: `A model by ${vendor}`,
+      body: `The operator of this installation chose a ${vendor} model for ellma’s answers. To answer, ellma sends ${vendor} what you tell her and the goals she needs; everything else stays here.`,
+    }),
+    thinkingSlow: "Still on it. This takes a moment.",
+    modelNote: (vendor: string) => `ellma’s answers come from a ${vendor} model and can be wrong.`,
+    legal: (vendor: string) => [
+      `ellma's answers come from a language model run by ${vendor}, which the operator of this installation chose. What you say or write to ellma, and the goals, steps and focus times she needs to answer, are sent to ${vendor} for this and processed there on our behalf (Art. 28 GDPR). ${vendor} may process them in the USA; the transfer is based on the EU Standard Contractual Clauses or the EU-US Data Privacy Framework.`,
+      `Under its terms for API customers, ${vendor} does not use these data to train models and keeps them only for a limited time, for example to detect misuse. Your account, your other goals and your focus history stay on our server.`,
+    ],
+  },
   shortcuts: {
     title: "Keyboard shortcuts",
     hint: "Press ? anytime to see this list.",

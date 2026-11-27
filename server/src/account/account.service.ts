@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { chatProvider } from "../assistant/model/provider.js";
 import {
   formatBackupCode,
   LOCALES,
@@ -112,7 +113,11 @@ function requireStrongPassword(password: string): void {
 }
 
 export function accountOptions(): AccountOptions {
-  return { recoveryByEmail: mailConfigured() };
+  const model = chatProvider();
+  return {
+    recoveryByEmail: mailConfigured(),
+    assistant: { hosting: model.hosting, vendor: model.vendor },
+  };
 }
 
 export async function login(input: unknown, address: string): Promise<LoginResult> {

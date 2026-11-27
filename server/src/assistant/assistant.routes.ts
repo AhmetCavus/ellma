@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { accountOf, ownerOf } from "../platform/access.js";
 import { endpoint } from "../platform/endpoint.js";
 import { EllmaError } from "../platform/errors.js";
-import { AssistantUnavailable } from "./ollama.client.js";
+import { AssistantUnavailable } from "./model/provider.js";
 import * as service from "./assistant.service.js";
 
 export const assistantRoutes = Router();

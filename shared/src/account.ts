@@ -46,7 +46,15 @@ export const accountSchema = z.object({
 });
 export type AccountInfo = z.infer<typeof accountSchema>;
 
-export const accountOptionsSchema = z.object({ recoveryByEmail: z.boolean() });
+/** Whether ellma's model runs on the operator's own servers or at an outside AI provider. */
+export const modelHostingSchema = z.enum(["local", "external"]);
+export type ModelHosting = z.infer<typeof modelHostingSchema>;
+
+export const accountOptionsSchema = z.object({
+  recoveryByEmail: z.boolean(),
+  /** Public, so the landing page and privacy policy can say truthfully where answers come from. */
+  assistant: z.object({ hosting: modelHostingSchema, vendor: z.string().nullable() }),
+});
 export type AccountOptions = z.infer<typeof accountOptionsSchema>;
 
 export const passwordChangeSchema = z.object({
@@ -102,6 +110,9 @@ export const adminOverviewSchema = z.object({
   system: z.object({
     version: z.string(),
     model: z.string(),
+    /** Where the model runs, e.g. "claude (claude-opus-5-5)"; never a key. */
+    modelSource: z.string(),
+    modelHosting: modelHostingSchema,
     modelReachable: z.boolean(),
     mailConfigured: z.boolean(),
   }),

@@ -8,6 +8,7 @@ import { GoalApple } from "../components/GoalApple";
 import { Icon } from "../components/Icon";
 import { SettingsInline } from "../components/Settings";
 import { celebrate, prefersReducedMotion } from "../lib/motion";
+import { externalVendor, useModelHosting } from "../lib/modelHosting";
 import { usePreferences } from "../lib/preferences";
 import { linkHandler, navigate } from "../lib/router";
 import { REPOSITORY_URL } from "../lib/legal";
@@ -232,6 +233,8 @@ function GitHubMark() {
 
 export function LandingPage() {
   const { copy } = usePreferences();
+  const hosting = useModelHosting();
+  const vendor = externalVendor(hosting);
   const { landing } = copy;
   const [goal, setGoal] = useState("");
 
@@ -295,7 +298,10 @@ export function LandingPage() {
           ))}
         </ol>
         <ul className="landing-facts">
-          {landing.facts.map((fact) => (
+          {(vendor
+            ? [...copy.hosting.facts(vendor), ...landing.facts.slice(2)]
+            : landing.facts
+          ).map((fact) => (
             <li key={fact}>{fact}</li>
           ))}
         </ul>
@@ -323,7 +329,10 @@ export function LandingPage() {
         <p className="eyebrow">{landing.privacy.eyebrow}</p>
         <h2>{landing.privacy.title}</h2>
         <ul className="privacy-grid">
-          {landing.privacy.items.map((item, index) => (
+          {(vendor
+            ? [copy.hosting.privacyItem(vendor), ...landing.privacy.items.slice(1)]
+            : landing.privacy.items
+          ).map((item, index) => (
             <li key={item.title}>
               <span className="privacy-icon">
                 <Icon name={(["server", "shield", "lock"] as const)[index] ?? "server"} size={22} />

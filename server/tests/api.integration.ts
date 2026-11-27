@@ -436,7 +436,11 @@ test("two-factor sign-in: setup, codes, backup codes and switching off", async (
 test("password recovery: silent requests and one-time reset links", async () => {
   const email = await register("hana");
   const options = await call("GET", "/api/ellma/account/options");
-  assert.deepEqual(options.json.data, { recoveryByEmail: false });
+  assert.deepEqual(options.json.data, {
+    recoveryByEmail: false,
+    // The test server runs the default local Ollama, so nothing names an outside provider.
+    assistant: { hosting: "local", vendor: null },
+  });
   // Known and unknown addresses get the same answer.
   for (const address of [email, "nobody@example.test"]) {
     const requested = await call("POST", "/api/ellma/account/recovery", undefined, {

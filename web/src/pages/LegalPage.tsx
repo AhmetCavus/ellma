@@ -2,6 +2,7 @@ import { AppleMark } from "../components/AppleMark";
 import { Icon } from "../components/Icon";
 import { SiteFooter } from "../components/SiteFooter";
 import { operator, operatorConfigured, type LegalPageName } from "../lib/legal";
+import { externalVendor, useModelHosting } from "../lib/modelHosting";
 import { usePreferences } from "../lib/preferences";
 import { linkHandler } from "../lib/router";
 
@@ -65,6 +66,8 @@ function Imprint() {
 /** Data privacy, terms and imprint. Reachable signed in or out, from every footer. */
 export function LegalPage({ page }: { page: LegalPageName }) {
   const { copy } = usePreferences();
+  const hosting = useModelHosting();
+  const vendor = externalVendor(hosting);
   const text = copy.legal[page];
   return (
     <div className="legal">
@@ -89,7 +92,15 @@ export function LegalPage({ page }: { page: LegalPageName }) {
                 <span>{index + 1}</span>
                 {section.title}
               </h2>
-              {section.body.map((paragraph) => (
+              {("id" in section && section.id === "model"
+                ? // Said only once it is known where the model runs.
+                  hosting === undefined
+                  ? []
+                  : vendor
+                    ? copy.hosting.legal(vendor)
+                    : section.body
+                : section.body
+              ).map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
               ))}
             </section>

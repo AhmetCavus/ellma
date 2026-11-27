@@ -70,9 +70,15 @@ services:
       ALLOWED_ORIGINS: ${ELLMA_WEB_URL:-https://ellma.yappai.de},${ELLMA_ADMIN_URL:-https://ellma-admin.yappai.de}
       # Password-reset links point at the web app.
       ELLMA_WEB_URL: ${ELLMA_WEB_URL:-https://ellma.yappai.de}
-      # Open-weight model served by the shared Ollama container on dev-proxy.
+      # The model provider (see .env.example). Without LLM_PROVIDER, ellma uses the shared
+      # Ollama container on dev-proxy with an open-weight model.
       OLLAMA_URL: ${OLLAMA_URL_DOCKER:-http://ollama:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:4b}
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_LOCAL_PROTOCOL: ${LLM_LOCAL_PROTOCOL:-}
+      # A container reaches the host's own ports differently; LLM_BASE_URL_DOCKER wins here.
+      LLM_BASE_URL: ${LLM_BASE_URL_DOCKER:-${LLM_BASE_URL:-}}
     expose: ["4000"]
     networks: [dev-proxy]
     security_opt: [no-new-privileges:true]

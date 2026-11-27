@@ -782,6 +782,10 @@ export const de: Copy = {
       model: "KI-Modell",
       modelUp: "erreichbar",
       modelDown: "nicht erreichbar",
+      modelLocal: "auf eigenen Servern",
+      modelExternal: "externer Anbieter",
+      modelHint:
+        "Festgelegt in der .env des Servers: LLM_PROVIDER (local, openai oder claude) und LLM_MODEL. Zum Wechseln ellma-api neu starten.",
       mail: "E-Mail",
       mailOn: "eingerichtet",
       mailOff: "nicht eingerichtet, daher ist das Zurücksetzen per E-Mail aus",
@@ -884,6 +888,7 @@ export const de: Copy = {
           ],
         },
         {
+          id: "model",
           title: "Das KI-Modell",
           body: [
             "ellmas Antworten stammen von einem Sprachmodell mit offenen Gewichten, das auf demselben Server läuft. Was du ellma sagst oder schreibst und die Ziele, die sie für ihre Antwort braucht, gehen an keinen externen KI-Anbieter und werden nicht zum Training von Modellen verwendet.",
@@ -1005,6 +1010,24 @@ export const de: Copy = {
     },
   },
 
+  /** Texte für eine Installation, deren Betreiber einen externen KI-Anbieter gewählt hat (LLM_PROVIDER). */
+  hosting: {
+    facts: (vendor: string) => [
+      `Antworten von einem Modell von ${vendor}`,
+      "Deine Daten auf unserem eigenen Server",
+    ],
+    privacyItem: (vendor: string) => ({
+      title: `Ein Modell von ${vendor}`,
+      body: `Der Betreiber dieser Installation hat für ellmas Antworten ein Modell von ${vendor} gewählt. Für eine Antwort schickt ellma ${vendor}, was du ihr erzählst, und die Ziele, die sie dafür braucht; alles andere bleibt hier.`,
+    }),
+    thinkingSlow: "Bin noch dran. Das dauert einen Moment.",
+    modelNote: (vendor: string) =>
+      `ellmas Antworten stammen von einem Modell von ${vendor} und können falsch sein.`,
+    legal: (vendor: string) => [
+      `ellmas Antworten stammen von einem Sprachmodell, das ${vendor} betreibt und das der Betreiber dieser Installation gewählt hat. Was du ellma sagst oder schreibst und die Ziele, Schritte und Fokuszeiten, die sie für ihre Antwort braucht, gehen dafür an ${vendor} und werden dort in unserem Auftrag verarbeitet (Art. 28 DSGVO). ${vendor} kann sie in den USA verarbeiten; die Übermittlung stützt sich auf die EU-Standardvertragsklauseln oder das EU-US Data Privacy Framework.`,
+      `Nach seinen Bedingungen für API-Kunden verwendet ${vendor} diese Daten nicht zum Training von Modellen und speichert sie nur begrenzt, etwa um Missbrauch zu erkennen. Dein Konto, deine übrigen Ziele und dein Fokusverlauf bleiben auf unserem Server.`,
+    ],
+  },
   shortcuts: {
     title: "Tastenkürzel",
     hint: "Drücke jederzeit ?, um diese Liste zu sehen.",

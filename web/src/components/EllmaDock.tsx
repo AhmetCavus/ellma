@@ -8,6 +8,7 @@ import {
 } from "@ellma/shared";
 import { useEllma } from "../lib/ellma";
 import { celebrate } from "../lib/motion";
+import { externalVendor, useModelHosting } from "../lib/modelHosting";
 import { usePreferences } from "../lib/preferences";
 import { navigate } from "../lib/router";
 import { SHORTCUTS_EVENT } from "../lib/shortcuts";
@@ -209,6 +210,7 @@ function useNudge(step: GuideStep, name: string): Nudge {
 
 function History({ onClose }: { onClose: () => void }) {
   const { copy } = usePreferences();
+  const vendor = externalVendor(useModelHosting());
   const ellma = useEllma();
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -274,7 +276,7 @@ function History({ onClose }: { onClose: () => void }) {
           </div>
         ))}
       </div>
-      <p className="hint">{copy.dock.modelNote}</p>
+      <p className="hint">{vendor ? copy.hosting.modelNote(vendor) : copy.dock.modelNote}</p>
     </section>
   );
 }
@@ -285,6 +287,7 @@ function History({ onClose }: { onClose: () => void }) {
  */
 export function EllmaDock({ name = "", solo = false }: { name?: string; solo?: boolean }) {
   const { copy } = usePreferences();
+  const vendor = externalVendor(useModelHosting());
   const store = useStore();
   const ellma = useEllma();
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -375,7 +378,12 @@ export function EllmaDock({ name = "", solo = false }: { name?: string; solo?: b
         <ActionChips actions={exchange.actions} />
         <p className="dock-reply" aria-live="polite">
           {exchange.reply ||
-            (exchange.pending && (slow ? copy.dock.thinkingSlow : copy.dock.thinking))}
+            (exchange.pending &&
+              (slow
+                ? vendor
+                  ? copy.hosting.thinkingSlow
+                  : copy.dock.thinkingSlow
+                : copy.dock.thinking))}
           {exchange.pending && <span className="typing" />}
         </p>
       </div>

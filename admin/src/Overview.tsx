@@ -49,10 +49,18 @@ export function Overview({ overview, copy }: { overview: AdminOverview; copy: Co
           <div>
             <dt>{system.model}</dt>
             <dd>
-              {overview.system.model}{" "}
+              {overview.system.modelSource}{" "}
               <span className={`badge ${overview.system.modelReachable ? "good" : "bad"}`}>
                 {overview.system.modelReachable ? system.modelUp : system.modelDown}
+              </span>{" "}
+              <span
+                className={`badge ${overview.system.modelHosting === "local" ? "good" : "warn"}`}
+              >
+                {overview.system.modelHosting === "local"
+                  ? system.modelLocal
+                  : system.modelExternal}
               </span>
+              <small className="fact-hint">{system.modelHint}</small>
             </dd>
           </div>
           <div>

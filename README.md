@@ -2,7 +2,7 @@
 
 > **Status: Alpha.** This is the first working version. Expect rough edges, breaking changes and data model changes without migration. Not meant for production use yet.
 
-**ellma** is a personal guide to your goals. She keeps your goals, is present and listening on every page, always shows the next best step, and cheers you on. It runs on an **open-weight model** (Qwen via Ollama) on our own server, so goals never go to a third-party AI provider.
+**ellma** is a personal guide to your goals. She keeps your goals, is present and listening on every page, always shows the next best step, and cheers you on. By default it runs on an **open-weight model** (Qwen via Ollama) on our own server, so goals never go to a third-party AI provider; like assma, the operator can switch to another model or provider (see [Choosing the model](#choosing-the-model)).
 
 The name and the flat red apple come from _kızıl elma_, the "red apple" on the horizon: the goal you keep walking towards.
 
@@ -114,11 +114,24 @@ What Yappio provides out of the box:
 
 How ellma uses it: Yappio handles accounts, sessions and storage. ellma adds its own routes under `/api/ellma` (goals, tasks, focus, assistant, account, admin) on top of the Yappio server and puts a boundary in front of Yappio's generic management API, so only admins can reach it and users only ever see their own records. Yappio's own password-reset, mail-code and authenticator routes are closed at that boundary because ellma replaces them (see [Accounts, security and the admin panel](#accounts-security-and-the-admin-panel)). WebSockets are turned off; the assistant stream is plain server-sent events because Yappio's REST engine cannot stream.
 
+## Choosing the model
+
+The operator decides which model ellma talks to, in the server's `.env` (see `.env.example`), and restarts `ellma-api`:
+
+| `LLM_PROVIDER`                                   | Model                                          | Needs                                                                            |
+| ------------------------------------------------ | ---------------------------------------------- | -------------------------------------------------------------------------------- |
+| empty or `local`                                 | Ollama (default: `OLLAMA_URL`, `OLLAMA_MODEL`) | nothing else                                                                     |
+| `local` + `LLM_LOCAL_PROTOCOL=openai-compatible` | vLLM, llama.cpp or another server in the LAN   | `LLM_BASE_URL` (ending in `/v1`), `LLM_MODEL`                                    |
+| `openai`                                         | OpenAI's API                                   | `LLM_MODEL`, `OPENAI_API_KEY`                                                    |
+| `claude`                                         | Anthropic's API                                | `LLM_MODEL` (e.g. `claude-opus-5-5`), `ANTHROPIC_API_KEY`; optional `LLM_EFFORT` |
+
+A wrong setting stops the API at startup with a message that names the setting, never its value. The admin panel shows the model, whether it answers and whether it runs on your own servers. With `openai` or `claude`, what users say to ellma and the goals she needs leave the server: the landing page, the dock and the privacy policy then name the provider instead of promising a local model, and you need a processing agreement with that provider.
+
 ## Stack
 
-- **Yappio** (`yappio@1.3.1`, `yappio-client@1.0.1` from Verdaccio): auth (register/login), collections, platform/health and admin.
+- **Yappio** (`yappio@2.0.0`, `yappio-client@1.0.3` from Verdaccio): auth (register/login), collections, platform/health and admin.
 - **Server**: Express via Yappio, Mongoose collections `EllmaGoal`, `EllmaTask`, `EllmaFocusSession`, `EllmaAssistantMessage`, `EllmaDailyNote`, `EllmaAccountSecurity` on `shared-mongo` / database `ellma`.
-- **Model**: Ollama `qwen3.5:4b` (configurable `OLLAMA_MODEL`) with tool calling, streamed to the browser as server-sent events.
+- **Model**: one provider for the whole API, chosen by the operator with `LLM_PROVIDER` and `LLM_MODEL` (see [Choosing the model](#choosing-the-model)); the default is Ollama `qwen3.5:4b` on the shared container. Tool calling everywhere, streamed to the browser as server-sent events.
 - **Voice**: the browser's Web Speech API (recognition and synthesis). In Chrome, recognition audio goes to the browser vendor's speech service; see _Notes_.
 - **Admin**: a second small React + Vite app (`admin/`) on its own host; it talks to the same API.
 - **Web**: React 18 + Vite, no UI framework (`yappio-ui` only offers MUI media/PIN inputs, which ellma doesn't need).
