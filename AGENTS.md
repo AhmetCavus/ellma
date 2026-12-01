@@ -3,31 +3,29 @@
 ## Structure
 
 - `shared/`: canonical contracts (zod), date and progress logic, assistant stream protocol, EN/DE copy, and the `EllmaApi` client over `yappio-client`.
-- `server/`: Yappio bootstrap, private models, and feature folders `goals/`, `tasks/`, `focus/`, `assistant/`, `account/`, `admin/` (router → service → repository). `platform/` holds the CORS boundary, account access, the endpoint wrapper, attempt limits and `yappio.ts`, the only file that reaches into Yappio's unexported services.
+- `server/`: Yappio bootstrap, private models, and feature folders `goals/`, `tasks/`, `focus/`, `assistant/`, `account/`, `admin/` (router → service → repository). `platform/` holds the CORS boundary, account access (`access.ts`) and the endpoint wrapper.
 - `web/`: React SPA (landing, auth, Goals as home, Today, Progress, Focus). No router or UI framework; `lib/` holds session, store, voice, shortcuts and `ellma.tsx`, the provider that keeps Ellma present on every signed-in page.
-- `admin/`: separate React SPA for administrators (sign-in, overview, accounts) on its own host. It uses `EllmaApi` and `copy.admin` from `shared` and has its own small stylesheet.
+- `admin/`: separate React SPA for administrators (overview) on its own host. It uses `EllmaApi` and `copy.admin` from `shared` and has its own small stylesheet.
 - `docker/`: three services (`ellma-web`, `ellma-admin`, `ellma-api`) on `dev-proxy`. Reuse `shared-mongo` and the shared `ollama` container.
 
 ## Guidelines
 
 Use strict TypeScript, descriptive names and small feature components. Reuse Yappio collections, authentication and clients; the chat stream is the only direct `fetch` because Yappio's REST engine cannot stream. Keep contracts, rules and all UI copy in `shared` and keep `en` and `de` in sync (a test enforces equal keys). Never commit `.env`, credentials or user data.
 
-Every record carries `ownerId`; every query and write filters by it. Users must never reach Yappio's generic `/collection` API (the boundary limits it to admins). Accept only full login tokens (`apiMode`, `_id`, no `otp`/`uid` claims).
+Every record carries `ownerId`, the person's `sub` in yappio-auth (an opaque string: an imported 24-character id or a UUID; never validate it as a MongoDB id); every query and write filters by it. Users must never reach Yappio's generic `/collection` API (with `oauth`, Yappio admits only admin and root tokens).
 
 The assistant's model is the operator's choice, as in assma: `LLM_PROVIDER` (`local` with Ollama or an OpenAI-compatible server, `openai`, `claude`) and `LLM_MODEL`, read once at startup by `assistant/model/config.ts`; without them ellma uses Ollama from `OLLAMA_URL`/`OLLAMA_MODEL`. The assistant reaches the model only through `ChatProvider` (`assistant/model/provider.ts`); each adapter keeps its SDK and message format to itself (Claude's turns are replayed unchanged through `replay`). When the provider is external, `accountOptions` says so and the landing page, dock and privacy policy name the vendor (`copy.hosting`); keep those texts true when adding a provider. Keep the system prompt stable and short so the provider reuses the cached prefix; dynamic facts go into the snapshot message. Tools change data only through the same services the UI uses. Resolve goal/task names and relative days on the server (`assistant/matching.ts`) instead of trusting model output. The model gets the user's calendar day from the client (`today`, `utcOffsetMinutes`).
 
 ## Accounts and security
 
-Sign-in, password change, two-factor sign-in and password recovery live in `server/src/account` and are reached under `/api/ellma/account`; the contracts are in `shared/src/account.ts`. Keep these rules:
+People sign in on yappio-auth (`https://auth.yappai.de`), following yappio's guide "Moving an app to yappio-auth". Keep these rules:
 
-- Browsers sign in through `POST /api/ellma/account/login`, never through Yappio's `/authenticate`. Tokens it issues carry `mfa: true` once the second factor was checked.
-- `requireAccount` (`platform/access.ts`) is the single gate. It refuses tokens without `mfa` for accounts with two-factor sign-in, and tokens issued before `sessionsValidFrom` (set by a password change, reset or role change). Do not add a route that authenticates another way.
-- The boundary closes Yappio's `/password`, `/otp`, `/totp`, `/email` and `/authenticate/totp` routes and the `EllmaAccountSecurity` collection. Do not reopen them.
-- Store no readable secret: seal what must be read back (`seal`), fingerprint what is only compared (`fingerprint`), both in `account/secrets.ts`.
-- Answers must not reveal whether an address has an account (login, recovery). Guessable inputs (password, code, reset token) go through a `RateLimiter`.
-- Mail is sent only for password recovery, through Yappio's mailer (`MAIL_*`). Mail texts are in `copy.mail`.
+- The API takes only yappio-auth's access tokens for its own resource (`oauth` in `server/src/index.ts`, `AUTH_ISSUER` and `ELLMA_API_URL`). `requireAccount` (`platform/access.ts`, over Yappio's `requireAccessToken()`) is the single gate; `accountOf()` and `ownerOf()` read the verified token. Do not add a route that authenticates another way.
+- `GET /api/ellma/account` returns the account from the token (id, name, email, role); the sites read the role there. Password, second factor, recovery and account deletion are on yappio-auth (`session.accountUrl`).
+- Deletion events from yappio-auth call `deleteOwnedRecords`, which removes the person's records from every collection in `OWNED_COLLECTIONS` (`server/src/models/owned.ts`). Add every new model with `ownerId` there; `server/tests/owned.test.ts` fails otherwise.
+- The sites use `createAuth()` from `yappio-client` (`ellma-web`, `ellma-admin`); tokens stay in memory. Restore a session only on pages that need one, and send `/login` and `/signup` straight to yappio-auth; the sign-in page shows itself only after an unsuccessful sign-in, so it cannot loop.
 
-The admin API (`server/src/admin`, `/api/ellma/admin`, admins and root only) returns account data and totals, never content. `canManageAccount` in `shared` decides who may change whom; use it on the server and for the UI. Deleting an account must remove every record with its `ownerId`: add new models to `deleteUser`.
+The admin API (`server/src/admin`, `/api/ellma/admin`, admins and root only) returns totals, never content. People, roles and second factors are administered by root on yappio-auth.
 
 ## Ellma is a guide, not a chat page
 
@@ -48,7 +46,7 @@ Keyboard shortcuts live in `web/src/lib/ellma.tsx` (Space hold-to-talk, ⌘/Ctrl
 
 ## Legal pages
 
-`/privacy`, `/terms` and `/imprint` (`web/src/pages/LegalPage.tsx`) are open signed in or out, as is `/reset-password`; `SiteFooter` links them from every public page and the sidebar. Texts are in `copy.legal` and must stay true to what the code does: update them when Ellma starts storing something new, adds a third-party service, sets a cookie, or shows administrators more than they see today. Operator details come only from `VITE_LEGAL_*`; never hard-code them. Optional browser storage must check `comfortStorageAllowed()` (`web/src/lib/consent.ts`).
+`/privacy`, `/terms` and `/imprint` (`web/src/pages/LegalPage.tsx`) are open signed in or out; `SiteFooter` links them from every public page and the sidebar. Texts are in `copy.legal` and must stay true to what the code does: update them when Ellma starts storing something new, adds a third-party service, sets a cookie, or shows administrators more than they see today. Operator details come only from `VITE_LEGAL_*`; never hard-code them. Optional browser storage must check `comfortStorageAllowed()` (`web/src/lib/consent.ts`).
 
 ## Verification
 

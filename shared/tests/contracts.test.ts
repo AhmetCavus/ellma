@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  manualSessionSchema,
-  passwordProblems,
-  goalInputSchema,
-  taskPatchSchema,
-} from "../src/contracts.ts";
+import { manualSessionSchema, goalInputSchema, taskPatchSchema } from "../src/contracts.ts";
 import { LOCALES, preferredLocale } from "../src/locales/index.ts";
 
 test("goal input defaults and trimming", () => {
@@ -32,12 +27,6 @@ test("manual sessions must be positive and bounded", () => {
   assert.ok(
     !manualSessionSchema.safeParse({ ...base, endedAt: "2026-11-18T09:00:00.000Z" }).success,
   );
-});
-
-test("password rule mirrors Yappio", () => {
-  assert.deepEqual(passwordProblems("short"), ["length", "special"]);
-  assert.deepEqual(passwordProblems("longenough!"), ["special"]);
-  assert.deepEqual(passwordProblems("long!enough#"), []);
 });
 
 test("locales share every key", () => {

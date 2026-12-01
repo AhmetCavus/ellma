@@ -1,3 +1,4 @@
+import { authIssuer } from "./session";
 import type { AdminOverview, Copy } from "@ellma/shared";
 
 function Tile({ label, value }: { label: string; value: string }) {
@@ -24,9 +25,10 @@ export function Overview({ overview, copy }: { overview: AdminOverview; copy: Co
           <Tile label={text.users} value={count(overview.users)} />
           <Tile label={text.activeUsersThisWeek} value={count(overview.activeUsersThisWeek)} />
           <Tile label={text.newUsersThisWeek} value={count(overview.newUsersThisWeek)} />
-          <Tile label={text.twoFactorUsers} value={count(overview.twoFactorUsers)} />
-          <Tile label={text.admins} value={count(overview.admins)} />
         </div>
+        <p className="muted">
+          {text.peopleHint} <a href={`${authIssuer}/administration`}>{text.peopleLink}</a>
+        </p>
       </section>
       <section aria-labelledby="usage-title">
         <h2 id="usage-title">{text.usageTitle}</h2>
@@ -61,14 +63,6 @@ export function Overview({ overview, copy }: { overview: AdminOverview; copy: Co
                   : system.modelExternal}
               </span>
               <small className="fact-hint">{system.modelHint}</small>
-            </dd>
-          </div>
-          <div>
-            <dt>{system.mail}</dt>
-            <dd>
-              <span className={`badge ${overview.system.mailConfigured ? "good" : "warn"}`}>
-                {overview.system.mailConfigured ? system.mailOn : system.mailOff}
-              </span>
             </dd>
           </div>
         </dl>

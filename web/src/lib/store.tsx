@@ -150,7 +150,7 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
 
 export function StoreProvider({ session, children }: { session: Session; children: ReactNode }) {
   const { copy } = usePreferences();
-  const userId = String(session.profile?._id ?? "anonymous");
+  const userId = session.profile?.id ?? "anonymous";
   const cached = useMemo(() => readCache(userId), [userId]);
   const [status, setStatus] = useState<Status>(cached ? "ready" : "loading");
   const [goals, setGoals] = useState<Goal[]>(cached?.goals ?? []);

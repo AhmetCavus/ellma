@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { YappioClient } from "yappio-client";
+import { SignedOutError, YappioClient } from "yappio-client";
 import { EllmaApi, type AccountOptions } from "@ellma/shared";
 import { apiBase } from "./session";
 
@@ -8,7 +8,9 @@ export type AssistantHosting = AccountOptions["assistant"];
 let loading: Promise<AssistantHosting | null> | null = null;
 
 function load(): Promise<AssistantHosting | null> {
-  loading ??= new EllmaApi(new YappioClient({ baseUrl: apiBase }), apiBase)
+  // A public call: no session, so no tokens.
+  const noTokens = { getAccessToken: () => Promise.reject(new SignedOutError()) };
+  loading ??= new EllmaApi(new YappioClient({ baseUrl: apiBase }), apiBase, noTokens)
     .accountOptions()
     .then((options) => options.assistant)
     .catch(() => {

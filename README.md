@@ -75,14 +75,10 @@ ellma is also a test project. Besides being a useful app, it exists to try out t
 
 ### Accounts, security and the admin panel
 
-- **Sign-in** goes through ellma's own endpoint (`/api/ellma/account/login`), which limits attempts and asks for the second factor when the account has one.
-- **Account page** (`/account`, the person icon in the sidebar; "Account" in the phone bar): change the password (signs every other device out) and switch **two-factor sign-in** on or off. Two-factor uses any authenticator app (TOTP) via QR code, plus eight one-time backup codes that are shown once.
-- **Password recovery**: "Forgot your password?" sends a one-time link that works for 30 minutes. It needs the `MAIL_*` settings in `.env`; without them the page says that reset by email is not available. A reset keeps two-factor sign-in on.
-- **Admin panel**: a separate site (`admin/`, container `ellma-admin`, `https://ellma-admin.yappai.de`) for accounts with the `admin` or `root` role. It shows totals and the list of accounts, never goals, steps or conversations. Admins can grant or remove admin rights, switch off someone's two-factor sign-in, send a reset email and delete an account with all its data. Admins manage users; only root manages other admins.
-
-The first administrator is created by Yappio at first start. Sign in with the name `admin` (not an email address) and `INITIAL_ADMIN_PASS` from `.env`.
-
-What is stored for this: the authenticator key encrypted, backup codes and reset links only as keyed fingerprints (`EllmaAccountSecurity`). This collection is closed to Yappio's generic API, also for admins.
+- **Sign-in** happens on yappai's sign-in service, [yappio-auth](https://auth.yappai.de), in ellma's look: one yappai account for ellma and its sister apps. The sites use `yappio-client`'s `createAuth()` (Authorization Code with PKCE, client `ellma-web` and `ellma-admin`) and keep the tokens in memory; a reload of an app page restores the session with one redirect. "Log in" and "Create account" go straight there.
+- **Account page** (`/account`, the person icon in the sidebar; "Account" in the phone bar): name, email and role, the sound and reminder settings, and a link to the yappai account settings for the password, two-factor sign-in, leaving ellma and deleting the account.
+- **Deletion**: when someone deletes their yappai account or leaves ellma, yappio-auth sends a deletion event and the API removes every record with their `ownerId` (`OWNED_COLLECTIONS` in `server/src/models/owned.ts`).
+- **Admin panel**: a separate site (`admin/`, container `ellma-admin`, `https://ellma-admin.yappai.de`) for accounts with the `admin` or `root` role. It shows totals (people with records, activity, goals, steps, focus time, the model), never goals, steps or conversations. People, roles, second factors and recovery are administered by root on `https://auth.yappai.de/administration`.
 
 ### Legal pages and footer
 
@@ -107,12 +103,12 @@ hold `Space` talk (anywhere) · `⌘/Ctrl J` listen on/off · `/` write to ellma
 
 What Yappio provides out of the box:
 
-- **Authentication**: registration and login with hashed passwords and JWT tokens, profiles with roles, an initial admin account, optional OTP.
+- **Authentication**: with the `oauth` option, the access tokens of yappio-auth (`requireAccessToken()`, `accountOf()`) and its deletion events; Yappio's own login, profiles and device tokens are then closed.
 - **Collections**: data models declared in a few lines (`createCollection("EllmaGoal").withSchema({ ... })` with `Provider` field types), backed by Mongoose, plus a generic REST API for them.
 - **Platform**: app metadata (`appId`, version, environment), a health endpoint (`/yappio/health`) and admin/root access.
 - **Realtime**: optional WebSocket channels via socket.io.
 
-How ellma uses it: Yappio handles accounts, sessions and storage. ellma adds its own routes under `/api/ellma` (goals, tasks, focus, assistant, account, admin) on top of the Yappio server and puts a boundary in front of Yappio's generic management API, so only admins can reach it and users only ever see their own records. Yappio's own password-reset, mail-code and authenticator routes are closed at that boundary because ellma replaces them (see [Accounts, security and the admin panel](#accounts-security-and-the-admin-panel)). WebSockets are turned off; the assistant stream is plain server-sent events because Yappio's REST engine cannot stream.
+How ellma uses it: Yappio checks yappio-auth's tokens and handles storage. ellma adds its own routes under `/api/ellma` (goals, tasks, focus, assistant, account, admin) on top of the Yappio server; Yappio admits only admin and root tokens to its generic management API, so users only ever see their own records, and ellma's boundary in front keeps the exact-origin CORS policy. WebSockets are turned off; the assistant stream is plain server-sent events because Yappio's REST engine cannot stream.
 
 ## Choosing the model
 
@@ -129,8 +125,8 @@ A wrong setting stops the API at startup with a message that names the setting, 
 
 ## Stack
 
-- **Yappio** (`yappio@2.0.0`, `yappio-client@1.0.3` from Verdaccio): auth (register/login), collections, platform/health and admin.
-- **Server**: Express via Yappio, Mongoose collections `EllmaGoal`, `EllmaTask`, `EllmaFocusSession`, `EllmaAssistantMessage`, `EllmaDailyNote`, `EllmaAccountSecurity` on `shared-mongo` / database `ellma`.
+- **Yappio** (`yappio@2.1`, `yappio-client@1.1` from Verdaccio): yappio-auth's tokens, collections, platform/health and admin.
+- **Server**: Express via Yappio, Mongoose collections `EllmaGoal`, `EllmaTask`, `EllmaFocusSession`, `EllmaAssistantMessage`, `EllmaDailyNote` on `shared-mongo` / database `ellma`.
 - **Model**: one provider for the whole API, chosen by the operator with `LLM_PROVIDER` and `LLM_MODEL` (see [Choosing the model](#choosing-the-model)); the default is Ollama `qwen3.5:4b` on the shared container. Tool calling everywhere, streamed to the browser as server-sent events.
 - **Voice**: the browser's Web Speech API (recognition and synthesis). In Chrome, recognition audio goes to the browser vendor's speech service; see _Notes_.
 - **Admin**: a second small React + Vite app (`admin/`) on its own host; it talks to the same API.
@@ -175,7 +171,7 @@ Steps:
 
 1. `npm run setup:environment`: creates the `ellma` DB user on shared-mongo, writes `.env` (0600) with generated secrets, and installs `infra/traefik/dynamic/ellma.yml`.
 2. Point DNS / the Cloudflare tunnel at `ellma.yappai.de`, `ellma-admin.yappai.de` and `ellma-api.yappai.de` (change the domains in `docker/traefik.yml`, `yappai.host.yaml` and `.env` if needed).
-3. For password reset by email, set `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS` and `MAIL_SENDER` in `.env` (SMTP over TLS, usually port 465).
+3. ellma must be registered in yappio-auth (`auth/clients.ts` in the yappio repository: resource `https://ellma-api.yappai.de`, clients `ellma-web` and `ellma-admin`); `AUTH_ISSUER` in `.env` names it (default `https://auth.yappai.de`).
 4. `npm run verify:infrastructure`, then start **ellma** from Yoster (or `docker compose --env-file .env -f docker/docker-compose.yml up -d --build`).
 
 ## Notes
@@ -183,5 +179,4 @@ Steps:
 - **Speed**: on this CPU-only host, `qwen3.5:4b` answers in roughly 10–60 s depending on tool rounds; replies stream so text and voice start early. A GPU or a smaller model (`qwen3:1.7b`) makes it much faster.
 - **One reply at a time per user**; a second simultaneous request gets `assistant_busy`.
 - **Fully local voice** would need a self-hosted speech-to-text (e.g. Whisper) container; the API is ready to accept text from any source.
-- Open registration is enabled (`/authenticate/register` creates `user` profiles). Sign-in, code and reset attempts are limited in the API (in memory, per address and per account); registration is not, so consider rate limiting at Traefik before going public.
-- **An admin with two-factor sign-in** can only sign in through ellma's own login. Tools that log in through Yappio's `/authenticate` directly get no usable token for that account.
+- Registration, sign-in attempts, second factors and recovery are yappio-auth's; ellma only checks its tokens.

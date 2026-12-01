@@ -11,6 +11,12 @@ if (!process.env.DB_URI || !process.env.JWT_SECRET || process.env.JWT_SECRET.len
 if (!process.env.INITIAL_ADMIN_USER || !process.env.INITIAL_ADMIN_PASS) {
   throw new Error("Configure INITIAL_ADMIN_USER and INITIAL_ADMIN_PASS.");
 }
+// yappio-auth issues the access tokens; this API accepts those for its own resource, its
+// public address as registered in yappio-auth's client registry. The issuer is compared as
+// an exact string, so it is used as given.
+if (!process.env.AUTH_ISSUER || !process.env.ELLMA_API_URL) {
+  throw new Error("Configure AUTH_ISSUER and ELLMA_API_URL.");
+}
 if (process.env.NODE_ENV === "production" && new URL(process.env.DB_URI).pathname !== "/ellma") {
   throw new Error("Production must use the ellma logical database on shared-mongo.");
 }
@@ -38,21 +44,23 @@ const { focusRoutes } = await import("./focus/focus.routes.js");
 const { assistantRoutes } = await import("./assistant/assistant.routes.js");
 const { accountPublicRoutes, accountRoutes } = await import("./account/account.routes.js");
 const { adminRoutes } = await import("./admin/admin.routes.js");
+const { deleteOwnedRecords } = await import("./models/owned.js");
 
 const app = new Yappio({
+  // Sign-in, accounts and second factors live in yappio-auth; the API checks its tokens.
+  oauth: {
+    issuer: process.env.AUTH_ISSUER,
+    audience: process.env.ELLMA_API_URL.replace(/\/$/, ""),
+    onAccountDeleted: ({ sub }) => deleteOwnedRecords(sub),
+  },
   platform: {
     enabled: true,
     appId: "ellma",
     appName: "ellma",
     version: "1.0.0",
     environment: process.env.NODE_ENV ?? "development",
-    authAdmin: {
-      enabled: true,
-      rootAccessSupported: true,
-      rootAccessEnabled: true,
-      rootResetSupported: false,
-      rootResetEnabled: false,
-    },
+    // Yappio's own profiles no longer sign anyone in; yappio-auth administers the accounts.
+    authAdmin: { enabled: false },
   },
 });
 
@@ -64,8 +72,8 @@ app.use((server) => {
       .map((origin) => origin.trim().replace(/\/$/, ""))
       .filter(Boolean),
   );
-  // Signing in and password recovery work without a session, so they mount first.
-  server.use("/api/ellma/account", express.json({ limit: "8kb" }), accountPublicRoutes);
+  // What the landing page says about the model is public, so it mounts first.
+  server.use("/api/ellma/account", accountPublicRoutes);
   const api = express.Router();
   api.use(express.json({ limit: "64kb" }), requireAccount());
   api.use("/account", accountRoutes);

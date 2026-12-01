@@ -115,46 +115,10 @@ export const en = {
 
   auth: {
     loginTitle: "Welcome back",
-    signupTitle: "Meet ellma",
-    signupLead: "Create your account. ellma will help you set your first goal.",
-    username: "Your first name",
     email: "Email",
-    password: "Password",
-    passwordHint: "8–72 characters, including at least two symbols such as ! or #.",
     login: "Log in",
-    signup: "Create account",
-    toSignup: "New here? Create an account",
-    toLogin: "Already have an account? Log in",
-    loginFailed: "Email or password is incorrect.",
-    signupFailed: "The account could not be created.",
-    emailTaken: "An account with this email already exists.",
-    passwordLength: "The password must have 8–72 characters.",
-    passwordSpecial: "The password needs at least two symbols.",
+    loginFailed: "Signing in did not work. Please try again.",
     logout: "Log out",
-    forgot: "Forgot your password?",
-    backToLogin: "Back to log in",
-    codeTitle: "One more step",
-    codeLead:
-      "Enter the 6-digit code from your authenticator app. Lost your phone? Use one of your backup codes.",
-    code: "Code",
-    codeFailed: "That code is not correct. Wait for the next one and try again.",
-    tooMany: "Too many attempts. Please wait a few minutes and try again.",
-    forgotTitle: "Reset your password",
-    forgotLead:
-      "Enter your email. If an account exists for it, ellma sends you a link to choose a new password.",
-    forgotSend: "Send reset link",
-    forgotSent:
-      "If an account exists for this address, a link is on its way. It works once and for 30 minutes.",
-    forgotUnavailable:
-      "This installation cannot send email yet. Please ask the contact in the imprint to reset your password.",
-    resetTitle: "Choose a new password",
-    resetLead: "Saving signs you out everywhere. Then log in with the new password.",
-    newPassword: "New password",
-    repeatPassword: "Repeat new password",
-    passwordMismatch: "The two passwords do not match.",
-    resetSave: "Save new password",
-    resetDone: "Your password is changed. Log in with the new one.",
-    resetInvalid: "This link is no longer valid. Request a new one.",
   },
 
   nav: {
@@ -687,51 +651,10 @@ export const en = {
     name: "Name",
     role: "Role",
     roles: { user: "User", admin: "Admin", root: "Root" },
-    passwordTitle: "Password",
-    passwordLead: "Changing it signs you out on your other devices.",
-    currentPassword: "Current password",
-    changePassword: "Change password",
-    passwordChanged: "Password changed. Other devices are signed out.",
-    wrongPassword: "The current password is not correct.",
-    twoFactorTitle: "Two-factor sign-in",
-    twoFactorLead:
-      "Add a second step when you log in: a code from an authenticator app on your phone. Even with your password, nobody else gets in.",
-    statusOn: "On",
-    statusOff: "Off",
-    enable: "Set up two-factor sign-in",
-    confirmPassword: "First, confirm with your password",
-    next: "Continue",
-    scanTitle: "Scan this code",
-    scanLead:
-      "Open an authenticator app (for example Aegis, Google Authenticator or 1Password) and scan the QR code. No camera? Enter the key by hand.",
-    qrLabel: "QR code for your authenticator app",
-    manualKey: "Key",
-    enterCode: "Then enter the 6-digit code the app shows",
-    activate: "Switch on",
-    enabled: "Two-factor sign-in is on.",
-    backupTitle: "Save your backup codes",
-    backupLead:
-      "Each code works once when you can't reach your authenticator. They are shown only now, so keep them somewhere safe.",
-    backupCopy: "Copy codes",
-    backupCopied: "Copied.",
-    backupDone: "I have saved them",
-    backupLeft: (count: number) =>
-      count === 1 ? "1 backup code left" : `${count} backup codes left`,
-    disable: "Switch off",
-    disableLead: "Enter your password and a current code to switch two-factor sign-in off.",
-    disabled: "Two-factor sign-in is off.",
-  },
-  mail: {
-    recovery: {
-      subject: "Reset your ellma password",
-      body: (name: string, link: string, minutes: number) => [
-        `Hi ${name},`,
-        "you asked to reset your ellma password. Open this link to choose a new one:",
-        link,
-        `The link works once and for ${minutes} minutes. If you use two-factor sign-in, it stays on.`,
-        "If this wasn't you, ignore this email. Your password stays as it is.",
-      ],
-    },
+    securityTitle: "Password and two-factor sign-in",
+    securityLead:
+      "Your yappai account signs you in to ellma and its sister apps. Change your password, set up two-factor sign-in or delete your account on yappai's sign-in pages.",
+    securityLink: "Manage your yappai account",
   },
   admin: {
     title: "ellma Admin",
@@ -739,13 +662,11 @@ export const en = {
     loginTitle: "Admin sign-in",
     noPermission: "This account has no admin rights.",
     refresh: "Refresh",
-    tabs: { overview: "Overview", users: "Accounts" },
+    tabs: { overview: "Overview" },
     privacyNote:
       "This panel shows accounts and totals only. Goals, steps and conversations stay private.",
     overview: {
       users: "Accounts",
-      admins: "Admins",
-      twoFactorUsers: "With two-factor sign-in",
       newUsersThisWeek: "New this week",
       activeUsersThisWeek: "Active this week",
       goals: "Goals",
@@ -755,6 +676,9 @@ export const en = {
       focusHoursThisWeek: "Hours this week",
       assistantMessages: "Messages to ellma",
       peopleTitle: "People",
+      peopleHint:
+        "People, roles and second factors are administered by root on yappai's sign-in service.",
+      peopleLink: "Open the administration",
       usageTitle: "Usage",
     },
     system: {
@@ -767,51 +691,6 @@ export const en = {
       modelExternal: "outside provider",
       modelHint:
         "Set in the server's .env: LLM_PROVIDER (local, openai or claude) and LLM_MODEL. Restart ellma-api to switch.",
-      mail: "Email",
-      mailOn: "configured",
-      mailOff: "not configured, so password reset by email is off",
-    },
-    users: {
-      search: "Search name or email",
-      count: (shown: number, total: number) => {
-        const accounts = total === 1 ? "1 account" : `${total} accounts`;
-        return shown === total ? accounts : `${shown} of ${accounts}`;
-      },
-      empty: "No accounts match.",
-      name: "Name",
-      email: "Email",
-      role: "Role",
-      twoFactor: "2FA",
-      joined: "Joined",
-      lastActive: "Last active",
-      goals: "Goals",
-      tasks: "Steps",
-      hours: "Hours",
-      never: "never",
-      you: "you",
-      actions: "Actions",
-      makeAdmin: "Make admin",
-      makeUser: "Remove admin rights",
-      resetTwoFactor: "Reset two-factor sign-in",
-      sendRecovery: "Send password reset email",
-      delete: "Delete account",
-      confirmMakeAdmin: (name: string) =>
-        `Give ${name} admin rights? Admins can manage every account.`,
-      confirmMakeUser: (name: string) => `Remove admin rights from ${name}?`,
-      confirmResetTwoFactor: (name: string) =>
-        `Switch two-factor sign-in off for ${name}? Only do this when you are sure who is asking.`,
-      confirmSendRecovery: (email: string) => `Send a password reset link to ${email}?`,
-      deleteTitle: "Delete account",
-      deleteLead:
-        "This removes the account with all its goals, steps, focus time and conversations. It cannot be undone.",
-      deleteConfirm: (email: string) => `Type ${email} to confirm`,
-      roleChanged: "Role changed. The account has to log in again.",
-      twoFactorReset: "Two-factor sign-in is switched off for this account.",
-      recoverySent: "Password reset email sent.",
-      deleted: "Account deleted.",
-      mailUnavailable: "Email is not configured, or this account has no email address.",
-      mailFailed: "The mail server did not accept the message.",
-      notAllowed: "You are not allowed to change this account.",
     },
   },
   legal: {
@@ -854,8 +733,8 @@ export const en = {
         {
           title: "What ellma stores",
           body: [
-            "Your account: first name, email address and a hashed password.",
-            "If you switch on two-factor sign-in: the key of your authenticator app in encrypted form, and your backup codes as fingerprints only. If you ask for a password reset: a fingerprint of the reset link until it is used or expires after 30 minutes.",
+            "Your yappai account, which signs you in to ellma and yappai's other apps: first name, email address and a hashed password. yappai's sign-in service (auth.yappai.de) keeps it on the same server; ellma itself stores only your account's ID with your content.",
+            "If you switch on two-factor sign-in in your yappai account: the key of your authenticator app in encrypted form, and your backup codes as fingerprints only. If you ask for a password reset: a fingerprint of the reset link until it is used or expires after 30 minutes. The sign-in service keeps both.",
             "Your content: goals with their reasons, milestones, weekly targets and your own tags, steps, focus sessions and logged time, daily notes, and the conversation with ellma.",
             "We use this data only to provide ellma to you (Art. 6(1)(b) GDPR). There is no advertising, no analytics and no profiling.",
           ],
@@ -884,28 +763,28 @@ export const en = {
         {
           title: "Cookies and storage in your browser",
           body: [
-            "ellma sets no cookies and uses no tracking. It uses your browser's local storage: your sign-in, language, theme, your sound and reminder settings and a few settings of the guide bar are necessary for the app to work.",
+            "ellma sets no cookies and uses no tracking. To keep you signed in, yappai's sign-in service sets necessary cookies on auth.yappai.de; ellma keeps your sign-in only in the open page's memory. ellma uses your browser's local storage for your language, theme, your sound and reminder settings and a few settings of the guide bar, which are necessary for the app to work.",
             "For an instant start, ellma can also keep a copy of your goals and a paused focus on this device and remember your filters on Goals and Today and the card or list view and merged cards on Today. You can switch that off at any time under “Cookie settings”.",
           ],
         },
         {
           title: "How long data is kept",
           body: [
-            "Your data is kept as long as your account exists. You can delete goals, steps, sessions and the conversation yourself in the app. To delete your account with all data, write to the contact in the imprint.",
+            "Your data is kept as long as your account exists. You can delete goals, steps, sessions and the conversation yourself in the app. In your yappai account settings you can leave ellma or delete your whole yappai account; ellma then deletes all your data. You can also write to the contact in the imprint.",
             "ellma is in alpha. Data can be lost or reset when the data model changes; please do not keep the only copy of something important here.",
           ],
         },
         {
           title: "Email",
           body: [
-            "ellma emails you only when a password reset is requested for your address. The message is sent through the mail server the operator uses and contains nothing but the reset link.",
+            "ellma itself sends no email. yappai's sign-in service emails you only to confirm your address and when a password reset is requested for it. The messages are sent through the mail server the operator uses.",
           ],
         },
         {
           title: "Administration",
           body: [
-            "The operator's administrators see your name, email address, role, whether two-factor sign-in is on, when you joined and were last active, and totals such as the number of goals and invested hours. The admin panel does not show what your goals, steps or conversations say.",
-            "On your request, administrators can switch off your two-factor sign-in, send you a password reset email, and delete your account with all its data.",
+            "ellma's admin panel shows the operator's administrators only totals, such as the number of people, goals and invested hours. It does not show what your goals, steps or conversations say.",
+            "Accounts are administered on yappai's sign-in service. There, the operator's root administrator sees your name, email address, the yappai apps you use and your role in them, and on your request can switch off your two-factor sign-in, send you a password reset email, and delete your account with all its data.",
           ],
         },
         {
@@ -935,7 +814,7 @@ export const en = {
         {
           title: "Your account",
           body: [
-            "You need an account with a valid email address and a password you keep to yourself. You can add two-factor sign-in under “Account”. The account is personal. Tell us if you think someone else is using it.",
+            "You need a yappai account with a valid email address and a password you keep to yourself; it also signs you in to yappai's other apps. You can add two-factor sign-in in its account settings (“Account” in ellma leads there). The account is personal. Tell us if you think someone else is using it.",
           ],
         },
         {
@@ -975,7 +854,7 @@ export const en = {
       lead: "ellma sets no cookies and uses no tracking. It only uses storage in your browser, and you decide how much.",
       necessaryTitle: "Necessary",
       necessaryText:
-        "Your sign-in, language, theme, your sound and reminder settings and the settings of ellma's guide bar. Without these the app does not work.",
+        "Your language, theme, your sound and reminder settings and the settings of ellma's guide bar. Without these the app does not work.",
       alwaysOn: "Always on",
       comfortTitle: "Instant start",
       comfortText:

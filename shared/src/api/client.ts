@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { YappioClient } from "yappio-client";
+import type { YappioAuth, YappioClient } from "yappio-client";
 import {
   focusSessionSchema,
   focusStateSchema,
@@ -12,23 +12,7 @@ import {
   type TaskCreate,
   type TaskPatch,
 } from "../contracts.js";
-import {
-  accountOptionsSchema,
-  accountSchema,
-  acknowledgedSchema,
-  adminOverviewSchema,
-  adminUserSchema,
-  loginResultSchema,
-  sessionTokenSchema,
-  twoFactorEnabledSchema,
-  twoFactorSetupSchema,
-  type AdminRoleChange,
-  type LoginRequest,
-  type PasswordChange,
-  type RecoveryRequest,
-  type RecoveryReset,
-  type TwoFactorDisable,
-} from "../account.js";
+import { accountOptionsSchema, accountSchema, adminOverviewSchema } from "../account.js";
 import {
   assistantMessageSchema,
   dailyNoteSchema,
@@ -37,9 +21,6 @@ import {
   type ChatRequest,
   type ClientClock,
 } from "../assistant.js";
-
-// yappio-client persists the session token under this key (YappioClient ACT_STORAGE_KEY).
-const YAPPIO_TOKEN_STORAGE_KEY = "act";
 
 export const API_PREFIX = "/api/ellma";
 
@@ -67,6 +48,8 @@ export class EllmaApi {
   constructor(
     private readonly client: YappioClient,
     private readonly baseUrl: string,
+    /** yappio-auth's tokens, for the one call that does not go through the REST engine. */
+    private readonly auth: Pick<YappioAuth, "getAccessToken">,
   ) {}
 
   assistantMessages() {
@@ -83,30 +66,42 @@ export class EllmaApi {
 
   /**
    * Streams the assistant's reply. Yappio's REST engine buffers whole responses, so this one
-   * call uses fetch with the session token Yappio already stores.
+   * call uses fetch with a token from yappio-auth, and retries a 401 once with a fresh one, as
+   * the REST engine does.
    */
   async chat(
     request: ChatRequest,
     onEvent: (event: AssistantStreamEvent) => void,
     signal?: AbortSignal,
   ): Promise<void> {
-    let response: Response;
-    try {
-      response = await fetch(`${this.baseUrl}${API_PREFIX}/assistant/chat`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "text/event-stream",
-          Authorization: `Bearer ${localStorage.getItem(YAPPIO_TOKEN_STORAGE_KEY) ?? ""}`,
-        },
-        body: JSON.stringify(request),
-        signal,
+    const send = async (forceRefresh: boolean): Promise<Response | null> => {
+      const token = await this.auth.getAccessToken({ forceRefresh }).catch((error: unknown) => {
+        throw toApiError(error);
       });
-    } catch (error) {
-      if (signal?.aborted) {
-        return;
+      try {
+        return await fetch(`${this.baseUrl}${API_PREFIX}/assistant/chat`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "text/event-stream",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(request),
+          signal,
+        });
+      } catch {
+        if (signal?.aborted) {
+          return null;
+        }
+        throw new EllmaApiError(null, "network");
       }
-      throw new EllmaApiError(null, "network");
+    };
+    let response = await send(false);
+    if (response?.status === 401) {
+      response = await send(true);
+    }
+    if (response === null) {
+      return;
     }
     if (!response.ok || !response.body) {
       const body = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -200,65 +195,16 @@ export class EllmaApi {
     return this.call("delete", `/focus/sessions/${id}`, removedSchema);
   }
 
-  /** Signs in with password and, when the account uses it, the second factor. */
-  login(input: LoginRequest) {
-    return this.call("post", "/account/login", loginResultSchema, input);
-  }
-
   accountOptions() {
     return this.call("get", "/account/options", accountOptionsSchema);
-  }
-
-  requestRecovery(input: RecoveryRequest) {
-    return this.call("post", "/account/recovery", acknowledgedSchema, input);
-  }
-
-  resetPassword(input: RecoveryReset) {
-    return this.call("post", "/account/recovery/reset", acknowledgedSchema, input);
   }
 
   account() {
     return this.call("get", "/account", accountSchema);
   }
 
-  changePassword(input: PasswordChange) {
-    return this.call("post", "/account/password", sessionTokenSchema, input);
-  }
-
-  setupTwoFactor(password: string) {
-    return this.call("post", "/account/two-factor/setup", twoFactorSetupSchema, { password });
-  }
-
-  enableTwoFactor(code: string) {
-    return this.call("post", "/account/two-factor/enable", twoFactorEnabledSchema, { code });
-  }
-
-  disableTwoFactor(input: TwoFactorDisable) {
-    return this.call("post", "/account/two-factor/disable", sessionTokenSchema, input);
-  }
-
   adminOverview() {
     return this.call("get", "/admin/overview", adminOverviewSchema);
-  }
-
-  adminUsers() {
-    return this.call("get", "/admin/users", z.array(adminUserSchema));
-  }
-
-  adminSetRole(id: string, input: AdminRoleChange) {
-    return this.call("patch", `/admin/users/${id}`, adminUserSchema, input);
-  }
-
-  adminResetTwoFactor(id: string) {
-    return this.call("post", `/admin/users/${id}/reset-two-factor`, adminUserSchema);
-  }
-
-  adminSendRecovery(id: string, locale: "en" | "de") {
-    return this.call("post", `/admin/users/${id}/recovery`, acknowledgedSchema, { locale });
-  }
-
-  adminDeleteUser(id: string) {
-    return this.call("delete", `/admin/users/${id}`, removedSchema);
   }
 
   private async call<T>(
@@ -289,6 +235,10 @@ export class EllmaApi {
 export function toApiError(error: unknown): EllmaApiError {
   if (error instanceof EllmaApiError) {
     return error;
+  }
+  // yappio-client has no tokens (signed out, or the refresh was rejected): as an expired session.
+  if (error instanceof Error && (error as { code?: unknown }).code === "signed_out") {
+    return new EllmaApiError(401, "signed_out");
   }
   const parsed = z
     .object({
