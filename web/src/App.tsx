@@ -15,15 +15,17 @@ import { GoalsPage } from "./pages/GoalsPage";
 import { LandingPage } from "./pages/LandingPage";
 import { LegalPage } from "./pages/LegalPage";
 import { ProgressPage } from "./pages/ProgressPage";
-import { ForgotPasswordPage, ResetPasswordPage } from "./pages/RecoveryPages";
 import { TodayPage } from "./pages/TodayPage";
 
-const PUBLIC_PATHS = ["/", "/login", "/signup", "/forgot-password"];
+const PUBLIC_PATHS = ["/", "/login", "/signup"];
 const SECTIONS = ["goals", "today", "progress", "focus", "account"];
-/** Reset links open for everyone: the person may still be signed in on this device. */
-const RESET_PATH = "/reset-password";
 /** Goals are home: everything else in Ellma exists to move them forward. */
 const HOME = "/goals";
+
+/** The app's own pages; opening one without tokens restores the session first. */
+function isSectionPath(path: string): boolean {
+  return SECTIONS.includes(path.split("/")[1] ?? "");
+}
 
 function SignedIn({ session }: { session: Session }) {
   const route = useRoute();
@@ -57,7 +59,7 @@ function SignedIn({ session }: { session: Session }) {
 
 function Routes() {
   const { copy } = usePreferences();
-  const session = useSession(copy);
+  const session = useSession(copy, isSectionPath);
   const route = useRoute();
   const signedIn = Boolean(session.profile);
   const isPublic = PUBLIC_PATHS.includes(route.path);
@@ -65,43 +67,38 @@ function Routes() {
   // Legal pages are open to everyone, signed in or not.
   const legal = LEGAL_PAGES.find((page) => route.path === `/${page}`);
 
-  const resetting = route.path === RESET_PATH;
-
   useEffect(() => {
-    if (legal || resetting) {
+    // Nothing moves while the session is being restored or a sign-in is finishing.
+    if (legal || session.starting) {
       return;
     }
     if (signedIn && (isPublic || !known)) {
       navigate(HOME, { replace: true });
-    } else if (!signedIn && !isPublic) {
+    } else if (!signedIn && known) {
       navigate("/login", { replace: true });
+    } else if (!signedIn && !isPublic) {
+      navigate("/", { replace: true });
     }
-  }, [isPublic, known, legal, resetting, signedIn]);
+  }, [isPublic, known, legal, session.starting, signedIn]);
 
   if (legal) {
     return <LegalPage page={legal} />;
   }
-  if (resetting) {
-    return <ResetPasswordPage session={session} />;
+  if (session.starting) {
+    return null;
   }
 
   if (signedIn) {
     return (
-      <StoreProvider key={String(session.profile?._id)} session={session}>
+      <StoreProvider key={session.profile?.id} session={session}>
         <EllmaProvider session={session}>
           <SignedIn session={session} />
         </EllmaProvider>
       </StoreProvider>
     );
   }
-  if (route.path === "/signup") {
-    return <AuthPage mode="signup" session={session} />;
-  }
-  if (route.path === "/forgot-password") {
-    return <ForgotPasswordPage session={session} />;
-  }
-  if (route.path === "/login" || !isPublic) {
-    return <AuthPage mode="login" session={session} />;
+  if (route.path === "/login" || route.path === "/signup") {
+    return <AuthPage session={session} />;
   }
   return <LandingPage />;
 }

@@ -110,6 +110,7 @@ try {
     ELLMA_WEB_URL: current.ELLMA_WEB_URL || "https://ellma.yappai.de",
     ELLMA_ADMIN_URL: current.ELLMA_ADMIN_URL || "https://ellma-admin.yappai.de",
     ELLMA_API_URL: current.ELLMA_API_URL || "https://ellma-api.yappai.de",
+    AUTH_ISSUER: current.AUTH_ISSUER || "https://auth.yappai.de",
     NPM_REGISTRY: current.NPM_REGISTRY || "http://192.168.178.131:4873/",
   };
   for (const [key, value] of Object.entries(values)) {

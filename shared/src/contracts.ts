@@ -177,23 +177,6 @@ export type FocusState = z.infer<typeof focusStateSchema>;
 
 export const removedSchema = z.object({ id: identifier });
 
-export const PASSWORD_RULE = {
-  minLength: 8,
-  maxLength: 72,
-  minSpecialCharacters: 2,
-} as const;
-
-export function passwordProblems(password: string): ("length" | "special")[] {
-  const problems: ("length" | "special")[] = [];
-  if (password.length < PASSWORD_RULE.minLength || password.length > PASSWORD_RULE.maxLength) {
-    problems.push("length");
-  }
-  if ((password.match(/[^a-zA-Z0-9]/g) ?? []).length < PASSWORD_RULE.minSpecialCharacters) {
-    problems.push("special");
-  }
-  return problems;
-}
-
 /** Drops duplicates that differ only in case or spacing, keeping the first spelling. */
 export function uniqueTags(tags: readonly string[]): string[] {
   const seen = new Set<string>();
