@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { partialReply, toAgent } from "../src/assistant/model/agent.ts";
 import { toClaude } from "../src/assistant/model/claude.ts";
 import { createChatProvider, modelSettings } from "../src/assistant/model/config.ts";
 
@@ -69,6 +70,44 @@ test("problems name the missing settings, never their values", () => {
     /LLM_EFFORT/,
   );
   assert.ok(!modelSettings({ LLM_MAX_OUTPUT_TOKENS: "secret" }).problems.join().includes("secret"));
+});
+
+test("an agent gets the stable prompt as instructions, and its JSON becomes text and tool calls", () => {
+  assert.equal(
+    createChatProvider(modelSettings({ LLM_PROVIDER: "agent" }).settings!).hosting,
+    "local",
+  );
+  const { instructions, turns } = toAgent(
+    [
+      { role: "system", content: "You are ellma." },
+      { role: "user", content: "Hi" },
+      { role: "assistant", content: "Hello!" },
+      { role: "system", content: "Goals: Marathon" },
+      { role: "user", content: "Add a step" },
+      {
+        role: "assistant",
+        content: "",
+        tool_calls: [{ function: { name: "add_task", arguments: { title: "Run" } } }],
+      },
+      { role: "tool", tool_name: "add_task", content: '{"ok":true}' },
+    ],
+    [],
+  );
+  assert.match(instructions, /^You are ellma\./);
+  assert.deepEqual(
+    turns.map((turn) => turn.role),
+    ["user", "assistant", "user", "assistant", "user"],
+  );
+  assert.equal(turns[2]?.content, "Goals: Marathon\n\nAdd a step");
+  assert.match(turns[3]?.content ?? "", /"name":"add_task"/);
+  assert.equal(turns[4]?.content, 'Result of add_task: {"ok":true}');
+  // Half-written escapes and emoji wait for the rest.
+  assert.deepEqual(partialReply('{"actions": [], "reply": "Gut \\ud83d'), {
+    text: "Gut ",
+    end: null,
+  });
+  assert.deepEqual(partialReply('{"reply": "a\\"b\\'), { text: 'a"b', end: null });
+  assert.equal(partialReply('{"reply": "fertig"').end, 18);
 });
 
 test("Claude gets the stable prompt as system, the snapshot as context and grouped tool results", () => {
