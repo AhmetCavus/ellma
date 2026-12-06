@@ -1,13 +1,15 @@
+import { AgentChatProvider } from "./agent.js";
 import { ClaudeProvider, type ClaudeOptions } from "./claude.js";
 import { OllamaProvider } from "./ollama.js";
 import { OpenAIChatProvider } from "./openaiChat.js";
 import type { ChatProvider } from "./provider.js";
 
-export const LLM_PROVIDERS = ["local", "openai", "claude"] as const;
+export const LLM_PROVIDERS = ["local", "openai", "claude", "agent"] as const;
 export const LOCAL_PROTOCOLS = ["ollama", "openai-compatible"] as const;
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
 export type ModelSettings =
+  | { provider: "agent" }
   | { provider: "openai"; model: string; apiKey: string; maxOutputTokens?: number }
   | {
       provider: "claude";
@@ -72,6 +74,11 @@ export function modelSettings(env: NodeJS.ProcessEnv): {
   if (!(LLM_PROVIDERS as readonly string[]).includes(provider)) {
     problems.push(`LLM_PROVIDER must be one of ${LLM_PROVIDERS.join(", ")}`);
     return { settings: null, problems };
+  }
+
+  if (provider === "agent") {
+    // Model, address and limits are the agent's own, set in Yappai Host.
+    return { settings: { provider }, problems };
   }
 
   if (provider === "openai" || provider === "claude") {
@@ -157,6 +164,8 @@ export function modelSettings(env: NodeJS.ProcessEnv): {
 
 export function createChatProvider(settings: ModelSettings): ChatProvider {
   switch (settings.provider) {
+    case "agent":
+      return new AgentChatProvider();
     case "openai":
       return new OpenAIChatProvider({
         model: settings.model,
