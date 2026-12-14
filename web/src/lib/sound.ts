@@ -304,8 +304,9 @@ export function startAmbience(goalColors: readonly GoalColor[] = []): void {
     const timer = window.setInterval(() => void fill(), 15_000);
 
     /**
-     * Fades out what plays and starts the next piece: the one already scheduled next if
-     * there is one, so skipping keeps the playlist's order, otherwise a newly chosen one.
+     * Fades out what plays and starts the next piece. Everything already scheduled moves
+     * forward together, because the playlist has moved past those pieces and dropping one
+     * would break its order; without any, a newly chosen piece starts.
      */
     const skip = () => {
       if (stopped) {
@@ -319,8 +320,11 @@ export function startAmbience(goalColors: readonly GoalColor[] = []): void {
       [...pieces].forEach((piece) => end(piece, piece.start > now ? undefined : begin));
       const next = upcoming[0];
       if (next) {
-        play(next.buffer, begin, next.track, 0.6);
-        scheduledUntil = begin + next.buffer.duration + between(6, 14);
+        const forward = next.start - begin;
+        upcoming.forEach((piece) =>
+          play(piece.buffer, piece.start - forward, piece.track, piece === next ? 0.6 : 0),
+        );
+        scheduledUntil -= forward;
       } else {
         scheduledUntil = begin;
       }
