@@ -18,10 +18,11 @@ The focus sound has the same gap. Four ticker pieces rotate by time of day for e
 - Reduced motion stays respected: with `prefers-reduced-motion` the gradient is shown still, with the same colours.
 
 **Focus sound**
-- Eight new ticker pieces, one per goal colour, each with its own character (tempo, click tone, room). Like today's pieces they contain only the ci-ki rhythm: no tick-tock, bass, drums, pads or melody.
+- Eight new ticker pieces, one per goal colour, each with its own character (key, tempo, click tone, room).
+- All 16 pieces (the four existing ones included) become funky but relaxed: the ci-ki groove on recorded clocks over a recorded drum kit, arranged in sections so it does not get monotonous. No synthesised sounds, chords, bass or melody.
 - Four more time-of-day pieces, so free focus rotates through eight pieces instead of four.
 - A focus on a goal opens with that goal's piece, and goal pieces then alternate with time-of-day pieces. A multiple focus over several goals takes their pieces in turn, in the same order as the background colours. Free focus keeps the time-of-day rotation.
-- The track label in Focus Mode names every new piece in English and German.
+- The track label in Focus Mode names every new piece in English and German, and clicking it switches to the next piece at once, with a short fade.
 
 ## Capabilities
 

@@ -49,6 +49,23 @@ Pause keeps today's mechanism (`saturate` and lower opacity on the layer, `anima
 Add 12 entries to `VARIANTS` in `docs/sound/compose-ticker.py`: eight goal variants named after the colours (`apple`, `amber`, `leaf`, `teal`, `sky`, `indigo`, `plum`, `slate`) and four time-of-day variants (`dawn` for morning, `drift` for afternoon, `dusk` for evening and `late` for night). They change only the existing parameters (`bpm` within about 80–106, `ci`/`ki`/`cik` click tones, `room`, `ticker` level, `pickup`, `seed`), so every piece keeps the ci-ki rhythm and nothing else. Each colour's character follows its look: warm, mid-tempo apple; light, quick sky; low and slow indigo and plum; dry slate. Render each piece, level it to −24 LUFS and save it as `web/public/sounds/ticker-<name>.mp3`, like the existing four.
 *Why*: the composer already produces the approved sound; new parameter sets are the smallest step that cannot drift from it. *Alternative*: new instruments or textures per goal, which the user has turned down before.
 
+### 8a. Calmer pieces: ci-ki ka-ki, soft chords, noise bed (all 16)
+The composer gets three additions and slower tempos (60–84 bpm) for every variant, including the original four, which are re-rendered:
+- **Ka**: a fourth syllable, rounder and lower than "ci". Bar one becomes "ci-ki ka-ki ci-ki ka-ki"; bar two stays as it was.
+- **Chords**: each variant has a key and a four-chord progression of soft seventh and added-ninth chords, one chord per two bars. Each chord is a few sine partials with a slow attack and a long decay, low-passed and kept between about 130 Hz and 1.2 kHz, so there is no bass and no single line that reads as melody. Chords sit about 10 dB under the clicks.
+- **Noise bed**: brown noise, band-limited to about 150–900 Hz, breathing slowly in level, about 20 dB under the clicks.
+The user's earlier rule ("ci-ki only, no pads or melody") is relaxed by the user's own request to "ci-ki ka-ki with more accords" plus a noise bed. The pieces still need the user's approval by ear (task 4.3).
+
+### 8b. Softer and sparser after user feedback (supersedes the click part of 8a)
+The user found 8a still busy, repetitive, too loud and too sharp. The clicks now follow the user's phrase "ci-ki ci-ki · ca-ca · ca-ca · ci-ki ci-ki" on an eighth-note grid, spread over two bars and followed by about two bars of near-rest. Two phrase shapes alternate, and about one hit in ten is dropped at random. Every click is band-limited below about 4 kHz (ci about 3 kHz, ki about 2 kHz, ca about 1.2 kHz) with a softer attack. "Ca" gets a faint tonal body tuned to the current chord (root or fifth), a small musical touch without a melody line. Chords switch to minor-coloured progressions (i9, iv9, VImaj7, IIImaj7, v7) and sit a little closer to the clicks, so they carry the calm. Tempos are 58–72 bpm. Playback is quieter: `AMBIENCE_LEVEL` goes from 0.45 to 0.3.
+
+### 8c. Real clocks over funky drums (supersedes 8, 8a and 8b)
+The user rejected 8b ("just synthetic"), asked for funky but relaxing pieces with clock effects and drums as the background, and said the former ci-ki pieces were "really good but too monotone". The composer therefore returns to the former ci-ki figure and tempo range (76–102 bpm) and changes two things:
+- **Recordings instead of synthesis**: "ci" is a watch, "ki" an alarm clock, "cik" a mantel clock's tick and tock; a ratchet winds the clock in openings and breaks. An acoustic kit (several velocity layers and takes) and congas, bongos, shaker or cowbell play underneath. All sources are CC0 or public domain; `docs/sound/fetch-samples.sh` downloads them at pinned versions, so they stay out of the repository.
+- **Arrangement instead of a loop**: 52 bars in eight sections (clocks alone, groove A, A with percussion, groove B, break, B, A, clocks alone), four-bar clock figures, a turn-around every fourth bar, a quiet fill at the end of each drum section, swing and ghost notes.
+After listening, the user liked the pieces but found the taps "like knocking on the door" disturbing. The clocks therefore lost their low, wooden body and got a rounded attack ("tik" and "tak", the second a little lower), the backbeat is that tik-tak or a soft snare instead of a rim click, fills use no toms, and congas and bongos are quieter and softer.
+Files are named `clock-<variant>.mp3`, because browsers cache `/sounds/` for a week.
+
 ### 9. Playlist rule moves to `shared`
 Move `tracksForHour` and `openingTrack` from `web/src/lib/sound.ts` to a new `shared/src/soundtrack.ts` and add `nextFocusTrack(state, goalColors, hour, random)`. It returns the next piece and the new state (queue, previous piece, position in the goal colours, whether a goal piece is due). Tests in `shared/tests/soundtrack.test.ts` cover the spec scenarios with a seeded `random`. `FocusTrack` becomes the union of the time-of-day pieces and the goal colours. `sound.ts` keeps file names, loading and scheduling.
 *Why*: the alternation and ordering rules are logic, and the project keeps such logic in `shared` with tests (as with `reminder.ts`). The web app has no test runner. *Alternative*: add the rule inside `startAmbience`, which leaves it untested.
@@ -57,6 +74,9 @@ Time of day after the change: morning `bright`, `dawn`, `ticker`; afternoon `tic
 
 ### 10. Goal colours reach the focus sound
 `useFocusAmbience` gets the session's goal colours (from `focusColors`, decision 1) and passes them to `startAmbience`. If the colours change while the sound is playing (for example on resume), the new colours apply from the next piece, with no restart. Pieces still load lazily through the existing `recording()` cache.
+
+### 11. Skipping a piece
+The track label becomes a `<button>`. `skipAmbienceTrack()` in `sound.ts` ramps the shared gain down over about 0.4 s, stops every scheduled source, and starts the next piece about 0.5 s later. If a piece was already scheduled after the current one (the playlist schedules up to 150 s ahead), that same piece starts, so skipping never jumps over a piece in the order. A generation counter makes a loading `fill()` that is still running drop its result after a skip.
 
 ## Risks / Trade-offs
 

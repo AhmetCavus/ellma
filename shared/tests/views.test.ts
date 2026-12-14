@@ -8,6 +8,7 @@ import {
   dateGroupOf,
   EMPTY_GOALS_FILTER,
   EMPTY_TODAY_FILTER,
+  focusColors,
   goalAttention,
   groupGoals,
   groupSteps,
@@ -244,4 +245,72 @@ test("dropping a goal on a day plans its next step there and nothing more", () =
     kind: "needs_step",
     plannedOn: today,
   });
+});
+
+test("focusColors: a single step or goal shows its goal's colour", () => {
+  const teal = goal("a", "Read", { color: "teal" });
+  const plum = goal("b", "Run", { color: "plum" });
+  const step = task("Chapter", teal.id, null);
+  const goals = [teal, plum];
+  assert.deepEqual(focusColors({ taskId: step.id, goalId: null, taskIds: [] }, goals, [step]), [
+    "teal",
+  ]);
+  assert.deepEqual(focusColors({ taskId: null, goalId: plum.id, taskIds: [] }, goals, [step]), [
+    "plum",
+  ]);
+});
+
+test("focusColors: a multiple focus mixes its goals' colours in order, once each", () => {
+  const apple = goal("a", "Write", { color: "apple" });
+  const sky = goal("b", "Learn", { color: "sky" });
+  const leafOne = goal("c", "Garden", { color: "leaf" });
+  const leafTwo = goal("d", "Walk", { color: "leaf" });
+  const amber = goal("e", "Cook", { color: "amber" });
+  const goals = [apple, sky, leafOne, leafTwo, amber];
+  const multi = (...steps: Task[]) => ({
+    taskId: null,
+    goalId: null,
+    taskIds: steps.map((s) => s.id),
+  });
+
+  const skyStep = task("Lesson", sky.id, null);
+  const appleStep = task("Draft", apple.id, null);
+  assert.deepEqual(focusColors(multi(skyStep, appleStep), goals, [appleStep, skyStep]), [
+    "sky",
+    "apple",
+  ]);
+
+  const leafSteps = [task("Weed", leafOne.id, null), task("Loop", leafTwo.id, null)];
+  assert.deepEqual(focusColors(multi(...leafSteps), goals, leafSteps), ["leaf"]);
+
+  const amberSteps = [
+    task("Soup", amber.id, null),
+    task("Bread", amber.id, null),
+    task("Pie", amber.id, null),
+  ];
+  assert.deepEqual(focusColors(multi(...amberSteps), goals, amberSteps), ["amber"]);
+});
+
+test("focusColors: steps without a goal add nothing", () => {
+  const indigo = goal("a", "Think", { color: "indigo" });
+  const linked = task("Plan", indigo.id, null);
+  const loose = task("Tidy", null, null);
+  const multi = { taskId: null, goalId: null, taskIds: [loose.id, linked.id] };
+  assert.deepEqual(focusColors(multi, [indigo], [linked, loose]), ["indigo"]);
+
+  const looseOnly = [task("Mail", null, null), task("Call", null, null)];
+  const free = { taskId: null, goalId: null, taskIds: looseOnly.map((s) => s.id) };
+  assert.deepEqual(focusColors(free, [indigo], looseOnly), []);
+  assert.deepEqual(focusColors({ taskId: null, goalId: null, taskIds: [] }, [indigo], []), []);
+  assert.deepEqual(focusColors(null, [indigo], []), []);
+});
+
+test("focusColors: every colour of a wide multiple focus appears", () => {
+  const colors = ["apple", "amber", "leaf", "teal", "sky"] as const;
+  const goals = colors.map((color, index) =>
+    goal(String.fromCharCode(97 + index), color, { color }),
+  );
+  const steps = goals.map((entry) => task(entry.title, entry.id, null));
+  const multi = { taskId: null, goalId: null, taskIds: steps.map((s) => s.id) };
+  assert.deepEqual(focusColors(multi, goals, steps), [...colors]);
 });
