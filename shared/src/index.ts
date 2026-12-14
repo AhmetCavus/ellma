@@ -7,5 +7,6 @@ export * from "./api/client.js";
 export * from "./assistant.js";
 export * from "./guide.js";
 export * from "./reminder.js";
+export * from "./soundtrack.js";
 export * from "./views.js";
 export * from "./intents.js";

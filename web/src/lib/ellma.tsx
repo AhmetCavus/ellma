@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  focusColors,
   formatDuration,
   localIntent,
   reminderTaskId,
@@ -109,7 +110,7 @@ export function EllmaProvider({ session, children }: { session: Session; childre
     [store],
   );
   const reminderTask = store.tasks.find((task) => task.id === reminderTaskId(guide.step));
-  useFocusAmbience(Boolean(store.active));
+  useFocusAmbience(Boolean(store.active), focusColors(store.active, store.goals, store.tasks));
   useAwayReminder(guide.step, copy.reminder.tabTitle(reminderTask?.title ?? ""));
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [exchange, setExchange] = useState<Exchange | null>(null);

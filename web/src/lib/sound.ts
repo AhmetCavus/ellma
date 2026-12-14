@@ -1,3 +1,4 @@
+import { nextFocusTrack, SOUNDTRACK_START, type FocusTrack, type GoalColor } from "@ellma/shared";
 import { getSettings } from "./settings";
 
 /**
@@ -120,42 +121,24 @@ export function playChime(): void {
 }
 
 /**
- * The focus sound is four "ticker" pieces that ship with the app in `public/sounds`: only a
- * light ci-ki rhythm, no bass, drums or melody, composed for ellma with
- * `docs/sound/compose-ticker.py` (day, night, bright and deep variants). A session opens with
- * the piece of its time of day, then plays the ones that suit the hour in a shuffled order,
- * with a short pause between pieces.
+ * The focus sound is 16 "ticker" pieces that ship with the app in `public/sounds`: a
+ * ci-ki groove on real clocks over a relaxed, funky drum kit (recordings only), arranged for
+ * ellma with `docs/sound/compose-ticker.py`. Eight suit a time of day and eight belong to the goal
+ * colours. `nextFocusTrack` (shared) picks the order: a focus on goals opens with its goal's
+ * piece and alternates goal pieces with time-of-day pieces; a focus without a goal plays the
+ * time of day in a shuffled order. A short pause separates the pieces, and each piece is
+ * downloaded only when it is about to play.
  */
-export const FOCUS_TRACKS = ["ticker", "bright", "deep", "night"] as const;
-export type FocusTrack = (typeof FOCUS_TRACKS)[number];
-
-const TRACK_FILES: Record<FocusTrack, string> = {
-  ticker: "ticker.mp3",
-  bright: "ticker-bright.mp3",
-  deep: "ticker-deep.mp3",
-  night: "ticker-night.mp3",
-};
-
-/** Brighter pieces in the morning, deeper and softer ones in the evening and at night. */
-export function tracksForHour(hour: number): FocusTrack[] {
-  if (hour >= 5 && hour < 11) {
-    return ["bright", "ticker"];
-  }
-  if (hour >= 11 && hour < 18) {
-    return ["ticker", "bright", "deep"];
-  }
-  return ["night", "deep"];
+function trackFile(track: FocusTrack): string {
+  return `clock-${track === "ticker" ? "day" : track}.mp3`;
 }
 
-/** Every session opens with the first piece of its time of day. */
-export function openingTrack(hour: number): FocusTrack {
-  return tracksForHour(hour)[0] ?? "ticker";
-}
-
-/** The pieces are levelled alike, and louder than the old recordings; this keeps them soft. */
-const AMBIENCE_LEVEL = 0.45;
+/** The pieces are levelled alike (−24 LUFS); this keeps them well under the other sounds. */
+const AMBIENCE_LEVEL = 0.3;
 /** Background tabs run timers about once a minute, so playback is scheduled well ahead. */
 const SCHEDULE_AHEAD_SECONDS = 150;
+/** How long the current piece fades out when the person skips to the next. */
+const SKIP_FADE_SECONDS = 0.45;
 
 const recordings = new Map<string, Promise<AudioBuffer | null>>();
 
@@ -174,7 +157,12 @@ function recording(output: AudioContext, file: string): Promise<AudioBuffer | nu
   return loading;
 }
 
-type Ambience = { gain: GainNode; stop: () => void };
+type Ambience = {
+  gain: GainNode;
+  stop: () => void;
+  setColors: (colors: readonly GoalColor[]) => void;
+  skip: () => void;
+};
 let ambience: Ambience | null = null;
 let currentTrack: FocusTrack | null = null;
 const trackListeners = new Set<() => void>();
@@ -196,16 +184,11 @@ export function onTrackChange(listener: () => void): () => void {
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);
 
-function shuffled<T>(list: readonly T[]): T[] {
-  const copy = [...list];
-  for (let index = copy.length - 1; index > 0; index--) {
-    const other = Math.floor(Math.random() * (index + 1));
-    [copy[index], copy[other]] = [copy[other] as T, copy[index] as T];
-  }
-  return copy;
-}
-
-export function startAmbience(): void {
+/**
+ * Starts the focus sound for a session on these goal colours (none for a focus without a
+ * goal). New colours from `setAmbienceColors` apply from the next piece that is scheduled.
+ */
+export function startAmbience(goalColors: readonly GoalColor[] = []): void {
   if (ambience) {
     return;
   }
@@ -218,44 +201,74 @@ export function startAmbience(): void {
     gain.gain.setValueAtTime(0.0001, output.currentTime);
     gain.gain.exponentialRampToValueAtTime(AMBIENCE_LEVEL, output.currentTime + 2);
     gain.connect(output.destination);
-    const sources = new Set<AudioBufferSourceNode>();
-    const timers = new Set<number>();
+    /** Every piece that plays or is scheduled, each with its own gain so it can fade alone. */
+    type Piece = {
+      source: AudioBufferSourceNode;
+      fader: GainNode;
+      buffer: AudioBuffer;
+      track: FocusTrack;
+      start: number;
+      label: number;
+    };
+    const pieces = new Set<Piece>();
     let stopped = false;
-    let queue: FocusTrack[] = [];
-    let previous: FocusTrack | null = null;
+    let colors = [...goalColors];
+    let playlist = SOUNDTRACK_START;
 
     const nextTrack = (at: Date): FocusTrack => {
-      if (previous === null) {
-        previous = openingTrack(at.getHours());
-        return previous;
-      }
-      if (queue.length === 0) {
-        queue = shuffled(tracksForHour(at.getHours()));
-        // Never the same piece twice in a row across a reshuffle.
-        if (queue[0] === previous && queue.length > 1) {
-          queue.push(queue.shift() as FocusTrack);
-        }
-      }
-      previous = queue.shift() ?? "ticker";
-      return previous;
+      const next = nextFocusTrack(playlist, colors, at.getHours());
+      playlist = next.state;
+      return next.track;
     };
 
-    const play = (buffer: AudioBuffer, at: number, track: FocusTrack) => {
+    const play = (buffer: AudioBuffer, at: number, track: FocusTrack, fadeIn = 0) => {
       const source = output.createBufferSource();
       source.buffer = buffer;
-      source.connect(gain);
+      const fader = output.createGain();
+      if (fadeIn > 0) {
+        fader.gain.setValueAtTime(0.0001, at);
+        fader.gain.exponentialRampToValueAtTime(1, at + fadeIn);
+      }
+      source.connect(fader);
+      fader.connect(gain);
       source.start(at);
-      sources.add(source);
       const delay = Math.max(0, (at - output.currentTime) * 1000);
-      const timer = window.setTimeout(() => {
-        timers.delete(timer);
-        setCurrentTrack(track);
-      }, delay);
-      timers.add(timer);
+      const label = window.setTimeout(() => setCurrentTrack(track), delay);
+      const piece: Piece = { source, fader, buffer, track, start: at, label };
+      pieces.add(piece);
       source.onended = () => {
-        sources.delete(source);
+        pieces.delete(piece);
         source.disconnect();
+        fader.disconnect();
       };
+    };
+
+    /** Stops a piece at `at` (now if omitted), fading it out first when it is playing. */
+    const end = (piece: Piece, at?: number) => {
+      window.clearTimeout(piece.label);
+      piece.source.onended = null;
+      pieces.delete(piece);
+      try {
+        if (at === undefined) {
+          piece.source.stop();
+        } else {
+          piece.fader.gain.setValueAtTime(
+            Math.max(piece.fader.gain.value, 0.0001),
+            output.currentTime,
+          );
+          piece.fader.gain.exponentialRampToValueAtTime(0.0001, at);
+          piece.source.stop(at);
+        }
+      } catch {
+        /* Already over. */
+      }
+      window.setTimeout(
+        () => {
+          piece.source.disconnect();
+          piece.fader.disconnect();
+        },
+        Math.max(0, (at ?? output.currentTime) - output.currentTime) * 1000 + 100,
+      );
     };
 
     let scheduledUntil = output.currentTime + 0.4;
@@ -269,7 +282,7 @@ export function startAmbience(): void {
         while (!stopped && scheduledUntil < output.currentTime + SCHEDULE_AHEAD_SECONDS) {
           const from = Math.max(scheduledUntil, output.currentTime + 0.3);
           const track = nextTrack(new Date(Date.now() + (from - output.currentTime) * 1000));
-          const buffer = await recording(output, TRACK_FILES[track]);
+          const buffer = await recording(output, trackFile(track));
           if (stopped) {
             return;
           }
@@ -278,7 +291,8 @@ export function startAmbience(): void {
             scheduledUntil = output.currentTime + 60;
             return;
           }
-          const start = Math.max(from, output.currentTime + 0.1);
+          // Measured again after loading: a skip may have moved the next start meanwhile.
+          const start = Math.max(scheduledUntil, output.currentTime + 0.1);
           play(buffer, start, track);
           scheduledUntil = start + buffer.duration + between(6, 14);
         }
@@ -289,30 +303,61 @@ export function startAmbience(): void {
     void fill();
     const timer = window.setInterval(() => void fill(), 15_000);
 
+    /**
+     * Fades out what plays and starts the next piece. Everything already scheduled moves
+     * forward together, because the playlist has moved past those pieces and dropping one
+     * would break its order; without any, a newly chosen piece starts.
+     */
+    const skip = () => {
+      if (stopped) {
+        return;
+      }
+      const now = output.currentTime;
+      const begin = now + SKIP_FADE_SECONDS;
+      const upcoming = [...pieces]
+        .filter((piece) => piece.start > now)
+        .sort((a, b) => a.start - b.start);
+      [...pieces].forEach((piece) => end(piece, piece.start > now ? undefined : begin));
+      const next = upcoming[0];
+      if (next) {
+        const forward = next.start - begin;
+        upcoming.forEach((piece) =>
+          play(piece.buffer, piece.start - forward, piece.track, piece === next ? 0.6 : 0),
+        );
+        scheduledUntil -= forward;
+      } else {
+        scheduledUntil = begin;
+      }
+      void fill();
+    };
+
     ambience = {
       gain,
+      setColors: (next) => {
+        colors = [...next];
+      },
+      skip,
       stop: () => {
         stopped = true;
         window.clearInterval(timer);
-        timers.forEach((pending) => window.clearTimeout(pending));
-        timers.clear();
         setCurrentTrack(null);
-        sources.forEach((source) => {
-          source.onended = null;
-          try {
-            source.stop();
-          } catch {
-            /* Already over. */
-          }
-          source.disconnect();
-        });
-        sources.clear();
+        [...pieces].forEach((piece) => end(piece));
         gain.disconnect();
       },
     };
   } catch {
     ambience = null;
   }
+}
+
+/** Switches to the next piece at once (the track label in focus mode). */
+export function skipAmbienceTrack(): void {
+  ambience?.skip();
+}
+
+/** The session's goals changed while the sound plays: the next pieces follow them. */
+export function setAmbienceColors(colors: readonly GoalColor[]): void {
+  ambience?.setColors(colors);
 }
 
 export function stopAmbience(): void {

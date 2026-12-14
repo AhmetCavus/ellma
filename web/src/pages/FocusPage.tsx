@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
+  focusColors,
   formatClock,
   reviewWeek,
   sessionSeconds,
@@ -14,11 +15,45 @@ import { Icon } from "../components/Icon";
 import { usePreferences } from "../lib/preferences";
 import { navigate } from "../lib/router";
 import { updateSettings, useSettings } from "../lib/settings";
-import { onTrackChange, playingTrack } from "../lib/sound";
+import { onTrackChange, playingTrack, skipAmbienceTrack } from "../lib/sound";
 import { isPlainShortcut } from "../lib/shortcuts";
 import { useNow, useStore, type FocusResult } from "../lib/store";
 
-type Outcome = FocusResult & { color: GoalColor | null };
+/** A saved session, with the goal colours it had so the success screen keeps them. */
+type Outcome = FocusResult & { colors: GoalColor[] };
+
+/** Fields of light behind the panel: the colours fill the slots in turn, so a mix shows each. */
+const FIELD_SLOTS = 6;
+const MAX_FIELD_SLOTS = 8;
+
+function colorValue(color: GoalColor | undefined): string {
+  return color ? `var(--goal-${color})` : "var(--apple)";
+}
+
+/**
+ * The colour variables of the ambient background: `--focus-tint` is the first colour (the
+ * halo and apple glow use it) and `--focus-1` … `--focus-8` hold the colours in turn.
+ */
+function ambientStyle(colors: readonly GoalColor[]): Record<string, string> {
+  const style: Record<string, string> = { "--focus-tint": colorValue(colors[0]) };
+  for (let slot = 0; slot < MAX_FIELD_SLOTS; slot++) {
+    style[`--focus-${slot + 1}`] = colorValue(colors[slot % Math.max(1, colors.length)]);
+  }
+  return style;
+}
+
+/** Soft colour fields that drift over a slowly turning wash, in the goals' colours. */
+function FocusAmbience({ colors }: { colors: readonly GoalColor[] }) {
+  const slots = colors.length > FIELD_SLOTS ? MAX_FIELD_SLOTS : FIELD_SLOTS;
+  return (
+    <div className="focus-ambient" aria-hidden="true">
+      <i className="focus-wash" />
+      {Array.from({ length: slots }, (_, slot) => (
+        <span key={slot} />
+      ))}
+    </div>
+  );
+}
 
 /** "2:10" for hours and minutes of the week. */
 function hoursAndMinutes(seconds: number): string {
@@ -79,8 +114,13 @@ function FocusDone({ outcome, onAgain }: { outcome: Outcome; onAgain: () => void
   return (
     <div className="focus-center focus-done">
       <FocusEmblem>
-        {outcome.color ? (
-          <GoalApple color={outcome.color} ratio={fill} size={96} className="focus-apple-filled" />
+        {outcome.steps <= 1 && outcome.goalId && outcome.colors[0] ? (
+          <GoalApple
+            color={outcome.colors[0]}
+            ratio={fill}
+            size={96}
+            className="focus-apple-filled"
+          />
         ) : (
           <AppleMark size={64} className="focus-apple-filled" />
         )}
@@ -127,6 +167,7 @@ export function FocusPage() {
   const goal = multi
     ? undefined
     : store.goals.find((entry) => entry.id === (run?.goalId ?? task?.goalId));
+  const runColors = focusColors(run, store.goals, store.tasks);
   const heading = multi
     ? copy.focus.multiTitle(multiIds.length)
     : (task?.title ?? goal?.title ?? copy.focus.freeFocus);
@@ -160,14 +201,14 @@ export function FocusPage() {
     }
     setSaving(true);
     setFailed("");
-    const color = goal?.color ?? null;
+    const colors = runColors;
     const result = await store.stopFocus(complete);
     setSaving(false);
     if (!result) {
       setFailed("save");
       return;
     }
-    setOutcome({ ...result, color: result.goalId ? color : null });
+    setOutcome({ ...result, colors });
   };
 
   /** Pausing saves the time so far; resuming starts a new session on the same step. */
@@ -216,17 +257,10 @@ export function FocusPage() {
     };
   }, [active, copy, elapsed, heading, run]);
 
-  const tint = run ? goal?.color : outcome?.color;
+  const colors = run ? runColors : (outcome?.colors ?? []);
   return (
-    <div
-      className={`focus-screen ${paused ? "is-paused" : ""}`}
-      style={{ ["--focus-tint" as string]: tint ? `var(--goal-${tint})` : "var(--apple)" }}
-    >
-      <div className="focus-ambient" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </div>
+    <div className={`focus-screen ${paused ? "is-paused" : ""}`} style={ambientStyle(colors)}>
+      <FocusAmbience colors={colors} />
       <button
         type="button"
         className="icon-button focus-exit"
@@ -372,9 +406,16 @@ export function FocusPage() {
             )}
           </div>
           {active && ambience && track && (
-            <p className="focus-scene">
+            <button
+              type="button"
+              className="focus-scene"
+              onClick={skipAmbienceTrack}
+              title={copy.focus.nextTrack}
+              aria-label={`${copy.focus.scenes[track]}. ${copy.focus.nextTrack}`}
+            >
               <Icon name="speaker" size={14} /> {copy.focus.scenes[track]}
-            </p>
+              <Icon name="chevronRight" size={12} />
+            </button>
           )}
         </div>
       ) : (

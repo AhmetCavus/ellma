@@ -1,4 +1,4 @@
-import type { Goal, Task } from "./contracts.js";
+import type { Goal, GoalColor, Task } from "./contracts.js";
 import { addDays } from "./dates.js";
 import type { GoalPulse } from "./guide.js";
 
@@ -235,4 +235,38 @@ export function planGoal(
     kind: "moves",
     moves: next && !alreadyThere ? [{ taskId: next.id, plannedOn }] : [],
   };
+}
+
+/** What a running or paused focus is about: one step or goal, or the steps of a multiple focus. */
+export type FocusSubject = {
+  taskId: string | null;
+  goalId: string | null;
+  taskIds: readonly string[];
+};
+
+/**
+ * The goal colours of a focus, for its background and its sound: the colour of each focused
+ * goal once, in the order the steps were picked. Steps without a goal (and goals that no
+ * longer exist) add nothing, so an empty list means "no goal" and the apple accent.
+ */
+export function focusColors(
+  focus: FocusSubject | null | undefined,
+  goals: readonly Goal[],
+  tasks: readonly Task[],
+): GoalColor[] {
+  if (!focus) {
+    return [];
+  }
+  const goalIds =
+    focus.taskIds.length > 1
+      ? focus.taskIds.map((id) => tasks.find((task) => task.id === id)?.goalId ?? null)
+      : [focus.goalId ?? tasks.find((task) => task.id === focus.taskId)?.goalId ?? null];
+  const colors: GoalColor[] = [];
+  for (const goalId of goalIds) {
+    const color = goals.find((goal) => goal.id === goalId)?.color;
+    if (color && !colors.includes(color)) {
+      colors.push(color);
+    }
+  }
+  return colors;
 }
