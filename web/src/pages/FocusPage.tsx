@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   focusColors,
   formatClock,
@@ -9,6 +16,7 @@ import {
   type GoalColor,
 } from "@ellma/shared";
 import { AppleMark } from "../components/AppleMark";
+import { FocusAurora } from "../components/FocusAurora";
 import { GoalApple } from "../components/GoalApple";
 import { GoalTag } from "../components/GoalDot";
 import { Icon } from "../components/Icon";
@@ -21,39 +29,6 @@ import { useNow, useStore, type FocusResult } from "../lib/store";
 
 /** A saved session, with the goal colours it had so the success screen keeps them. */
 type Outcome = FocusResult & { colors: GoalColor[] };
-
-/** Fields of light behind the panel: the colours fill the slots in turn, so a mix shows each. */
-const FIELD_SLOTS = 6;
-const MAX_FIELD_SLOTS = 8;
-
-function colorValue(color: GoalColor | undefined): string {
-  return color ? `var(--goal-${color})` : "var(--apple)";
-}
-
-/**
- * The colour variables of the ambient background: `--focus-tint` is the first colour (the
- * halo and apple glow use it) and `--focus-1` … `--focus-8` hold the colours in turn.
- */
-function ambientStyle(colors: readonly GoalColor[]): Record<string, string> {
-  const style: Record<string, string> = { "--focus-tint": colorValue(colors[0]) };
-  for (let slot = 0; slot < MAX_FIELD_SLOTS; slot++) {
-    style[`--focus-${slot + 1}`] = colorValue(colors[slot % Math.max(1, colors.length)]);
-  }
-  return style;
-}
-
-/** Soft colour fields that drift over a slowly turning wash, in the goals' colours. */
-function FocusAmbience({ colors }: { colors: readonly GoalColor[] }) {
-  const slots = colors.length > FIELD_SLOTS ? MAX_FIELD_SLOTS : FIELD_SLOTS;
-  return (
-    <div className="focus-ambient" aria-hidden="true">
-      <i className="focus-wash" />
-      {Array.from({ length: slots }, (_, slot) => (
-        <span key={slot} />
-      ))}
-    </div>
-  );
-}
 
 /** "2:10" for hours and minutes of the week. */
 function hoursAndMinutes(seconds: number): string {
@@ -258,9 +233,14 @@ export function FocusPage() {
   }, [active, copy, elapsed, heading, run]);
 
   const colors = run ? runColors : (outcome?.colors ?? []);
+  // The first colour also tints the halo and the apple's glow.
+  const tint = colors[0] ? `var(--goal-${colors[0]})` : "var(--apple)";
   return (
-    <div className={`focus-screen ${paused ? "is-paused" : ""}`} style={ambientStyle(colors)}>
-      <FocusAmbience colors={colors} />
+    <div
+      className={`focus-screen ${paused ? "is-paused" : ""}`}
+      style={{ "--focus-tint": tint } as CSSProperties}
+    >
+      <FocusAurora colors={colors} paused={Boolean(paused)} />
       <button
         type="button"
         className="icon-button focus-exit"

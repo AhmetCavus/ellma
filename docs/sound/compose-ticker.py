@@ -1,26 +1,34 @@
 """
-Composes ellma's "ticker" focus pieces: the ci-ki groove played on real clocks over a relaxed,
-funky drum kit. Nothing is synthesised: every sound is a recording of a clock, a drum or hand
-percussion (all CC0 or public domain, see README.md). No chords, bass, melody or noise bed.
+Composes ellma's "ticker" focus pieces. A soft tik-tak leads with three figures in turn:
+
+    ci ci ca ca ci ci ca, ce ce, ce ce
+    ca ca ci ci ca ca ce, ci ci, ci
+    ce ci ca ca ce ci ca, ca ca, ca
+
+Each plays twice (four bars), then a short, funky drum break answers (one bar) and the next one
+follows. An electric bass and a relaxed, funky drum kit play along in the background. Nothing is
+synthesised: every sound is a recording (all CC0, see README.md), and the tik-tak is a wristwatch.
 
     docs/sound/fetch-samples.sh <folder>                       # once
     python3 docs/sound/compose-ticker.py <folder>/wav out.wav [variant]
 
-Set TICKER_STEMS=<dir> to also write clocks, drums and percussion as separate WAV files.
-Level each piece to -24 LUFS and save it as web/public/sounds/clock-<variant>.mp3;
-docs/sound/render-all.sh does both for all 16.
+Set TICKER_STEMS=<dir> to also write every part as separate WAV files.
+docs/sound/render-all.sh levels all 16 and saves them as web/public/sounds/watch-<variant>.mp3.
 
-What keeps a piece from getting monotonous:
-  - It is arranged in sections (clocks alone, groove A, groove A with percussion, a second
-    groove B, a break, both grooves again, clocks alone), each with its own instruments.
-  - Clock figures are four bars long and answer themselves; each section has its own.
-  - Every fourth bar turns around and every section ends in a quiet fill.
+The figures share their rhythm, so the band keeps its groove under all of them: the kick and the
+bass play on steps of the figures, the snare on the backbeat, all low and plain. Everyone shares
+timing, swing and room, so the piece sounds like one band. A tick must be soft and round, never
+sharp. What keeps a piece from getting monotonous:
+  - Every round of five bars has its own line-up: tik-tak alone, with drums, with percussion, with
+    the other groove and chords, without drums, and back.
+  - The answer alternates between two rhythms and two harmonies.
   - Ghost notes, kicks and hits vary by chance, and no recording plays twice in a row.
 
 Patterns are written per bar as 16 sixteenths. Drums: X strong, x normal, o ghost, . rest.
-Clocks: c "ci" (watch), k "ki" (alarm clock), t "tik" and T "tak" (alarm clock with a little
-of the mantel clock). Nothing may sound like knocking on a door: the clocks have no low, wooden
-body, the backbeat is a tik-tak or a soft snare (never a stick on the rim), fills use no toms.
+Nothing may sound like knocking on a door (no sticks on the rim, no toms) and the ticks must not
+sound wooden (a watch, never a clock case) or like static (load_watch refuses recordings with
+audible hiss). Nothing low may ring on either: the kick is short and the bass is a solid-body one,
+because a double bass hums along at its own pitch.
 """
 
 import glob
@@ -33,144 +41,135 @@ import numpy as np
 
 RATE = 44100
 
-# ── Clock figures: four bars each. "ticker" is the figure the first pieces were built on ──
-FIGURES = {
-    "ticker": ["ck..ck..ck..t...", "ckt..t..t...ckT.", "ck..ck..ck..t..k", "ckt..T....ck...."],
-    "skip": ["ck.ck..kck..t...", "..ck..t..kck..T.", "ck.ck..kck..t.ck", "..t...T...ck...."],
-    "answer": ["ck..t...ck..T...", "....ckck..t.....", "ck..t..kck..T...", "..ck..t...T....."],
-    "gallop": ["c.kck.t.c.kck...", "c.kck.T...ck..t.", "c.kck.t.c.kck..k", "..T...t...ckck.."],
-    "offbeat": ["..ck..t...ck..T.", "..ck..tk..ck....", "..ck..t...ckck..", "t...T...ck......"],
-    "pendulum": ["t...c.k.T...ck..", "t..kc...T...c.k.", "t...c.k.T..kck..", "t...ck..T......."],
-}
-# Clocks on their own, for openings, breaks and endings.
-SPARSE = ["t.......T.......", "t.....ckT.......", "t...ck..T.......", "t.......T...ck.."]
+# ── The figures: i "ci" (high), e "ce" (as recorded), a "ca" (lower); one watch ───────
+FIGURES = [
+    ["i.i.a.a.i.i.a...", "e.e.....e.e....."],
+    ["a.a.i.i.a.a.e...", "i.i.....i......."],
+    ["e.i.a.a.e.i.a...", "a.a.....a......."],
+]
+PHRASE, ANSWER = 4, 1  # bars: a figure twice, then the answer
 
-# ── Drum grooves: two bars each ──────────────────────────────────────────────────────
+# ── Drum grooves: two bars each. Kick and snare fall on steps of the figures ─────────
 GROOVES = {
     "pocket": dict(
-        kick=["X.....x...x.....", "X..x......x..x.."],
-        back=["....X.......X...", "....X.......X..."],
-        ghost=[".......o.o.....o", ".......o.o....o."],
-        hat=["x.x.x.x.x.x.x.x.", "x.x.x.x.x.x.x.xo"],
+        kick=["X.......X.x.....", "X.x.....X......."],
+        back=["....x.......X...", "....x.......X..."],
+        ghost=["......o........o", "......oo........"],
     ),
     "strut": dict(
-        kick=["X..x......X.....", "X..x...x..X....."],
-        back=["....X.......X...", "....X.......X..o"],
-        ghost=["......o..o......", ".o....o..o......"],
-        hat=["x.oxx.ox.x.xx.ox", "x.oxx.ox.x.xx..."],
+        kick=["X.x.....X.x.....", "X.x.....X.x...x."],
+        back=["....x.......X...", "....x.......X..."],
+        ghost=["......o.........", "......o.o......o"],
     ),
     "lazy": dict(
-        kick=["X.........x.....", "X......x..x....."],
-        back=["....X.......X...", "....X.......X..."],
-        ghost=["..........o....o", ".......o......o."],
-        hat=["x...x.x.x...x.x.", "x...x.x.x...x..."],
+        kick=["X.......x.......", "X.......X.x....."],
+        back=["....x.......x...", "....x.......X..."],
+        ghost=["......o.........", "......o........."],
     ),
     "halftime": dict(
-        kick=["X.....x....x....", "X..x.......x..x."],
-        back=["........X.......", "........X......."],
-        ghost=["...o......o...o.", "...o.o......o..."],
-        hat=["x.x.x.x.x.x.x.x.", "x.x.x.xox.x.x.x."],
+        kick=["X.x.............", "X.x.......x....."],
+        back=["............X...", "............X..."],
+        ghost=["....o.o.........", "....o.o........o"],
     ),
-    "second": dict(  # a soft second-line shuffle
-        kick=["X..x..x...x.....", "X..x..X.....x..."],
-        back=["....x..o....X...", "..o.x.......X..o"],
-        ghost=[".o...o...o.o..o.", "o......o.o.o...."],
-        hat=["x...x...x...x...", "x...x...x...x.x."],
+    "second": dict(
+        kick=["X.x.....x.......", "X.......X.x....."],
+        back=["....x.......X...", "....x.......X..."],
+        ghost=["......o..o.....o", "......oo........"],
     ),
-    "linear": dict(  # one drum at a time
-        kick=["X.....X..x......", "X..x......X..x.."],
-        back=["....X.......X...", "....X.......X..."],
-        ghost=[".o.....o......o.", "......o.o......."],
-        hat=["..xx.x..x.x..x.x", ".xx..x.x.x.x..x."],
+    "linear": dict(
+        kick=["X.........x.....", "X.x.......x....."],
+        back=["....x.......X...", "....x.......X..."],
+        ghost=["......o.o.......", "......o.o......o"],
     ),
 }
 
-# ── Hand percussion: two bars each ───────────────────────────────────────────────────
+# ── Hand percussion, on the same steps ─────────────────────────────────
 HANDS = {
     "conga": dict(
-        congamute=["x.o...x.o...o...", "x.o...x.o......."],
-        conga=["....x.........xx", "....x.......x.xx"],
-        tumba=["......o...x.....", "...x......x....."],
+        congamute=["o.o.....o.o.....", "o.o.....o.o....."],
+        conga=["....x.x.........", "....x.x.....x..."],
+        tumba=["............x...", "................"],
     ),
     "bongo": dict(
-        bongohigh=["x.oox.o.x.oox...", "x.oox.o.x..ox.o."],
-        bongolow=["......x.......x.", "......x......x.."],
+        bongohigh=["o.x.....o.x.....", "o.x.....o.x....."],
+        bongolow=["....x.x.....x...", "....x.x.....x..."],
     ),
     "shaker": dict(
         shakedown=["x...x...x...x...", "x...x...x...x..."],
-        shakeup=["..o...o...o...o.", "..o...o...o..oo."],
-    ),
-    "bell": dict(
-        cowbell=["o.....o...o.....", "o.....o.....o..."],
-        shakedown=["....x.......x...", "....x.......x..."],
+        shakeup=["..o...o...o...o.", "..o...o...o....."],
     ),
 }
 
-# Quiet fills for the last bar of a section.
-FILLS = [
-    dict(snare=".........o.oox.."),
-    dict(tik="........x...x...", tak="..........x...x."),
-    dict(tik="......x.....x...", tak=".........x......", kick="..........x....."),
-    dict(snare="........oooo....", tak="............x..."),
-    dict(tik=".........x..x...", tak="..........x...x."),
-    dict(kick="......x...x....."),  # mostly a hole: the clocks answer
-]
+# ── Harmony: the bass's roots for the four bars of a round, in semitones above the key ─
+CHORDS = {
+    "home": [0, 9, 2, 7], "drift": [5, 4, 2, 0], "dusk": [9, 2, 7, 0], "float": [0, 5, 0, 5],
+    "stroll": [2, 7, 2, 7], "lift": [5, 7, 4, 9], "climb": [0, 4, 5, 7], "shade": [9, 5, 0, 7],
+}
+# Two bars each, only on steps of the figures. R the root, held; r the root, short; 5 the fifth;
+# a a step towards the next chord.
+BASS = {
+    "rest": ["R...............", "R.......5......."],
+    "lock": ["R.r.....R.......", "R.r.....R...5..."],
+    "answer": ["R.r...5.R.......", "R.r...5.R...a..."],
+    "bounce": ["R.r...r.R.r.5...", "R.r...r.R.r.a..."],
+    "lope": ["R.......r.R.....", "R.......r.R.a..."],
+}
 
 VARIANT = next((arg.lstrip("-") for arg in sys.argv[3:]), "day")
-# bpm; swing: how late every second sixteenth comes (0 straight … 0.33 shuffle); grooves,
-# figures and hands for parts A and B; back: a clock's tik-tak or a soft snare on the backbeat;
-# clock, kit: pitch of the recordings; drums: level of the kit; room: size of the space.
+# bpm; swing: how late every second sixteenth comes (0 straight … 0.33 shuffle); key: semitones
+# above C; chords, bass, grooves and hands for parts A and B; kit: pitch of the drums; drums:
+# level of the kit; room: size of the space.
 VARIANTS = {
     # Times of day
-    "day": dict(bpm=92, seed=7, swing=0.16, grooves=("pocket", "linear"),
-                figures=("ticker", "gallop"), hands=("shaker", "conga"), back="tiktak",
-                clock=1.0, kit=1.0, drums=1.0, room=0.12),
-    "bright": dict(bpm=100, seed=11, swing=0.12, grooves=("strut", "pocket"),
-                   figures=("ticker", "skip"), hands=("bongo", "shaker"), back="snare",
-                   clock=1.1, kit=1.06, drums=1.0, room=0.1),
-    "deep": dict(bpm=84, seed=31, swing=0.22, grooves=("halftime", "lazy"),
-                 figures=("pendulum", "ticker"), hands=("conga", "shaker"), back="tiktak",
-                 clock=0.84, kit=0.9, drums=0.95, room=0.16),
-    "night": dict(bpm=78, seed=23, swing=0.24, grooves=("lazy", "halftime"),
-                  figures=("answer", "pendulum"), hands=("shaker", "conga"), back="tiktak",
-                  clock=0.88, kit=0.92, drums=0.8, room=0.2),
-    "dawn": dict(bpm=94, seed=73, swing=0.18, grooves=("second", "pocket"),
-                 figures=("offbeat", "ticker"), hands=("shaker", "bongo"), back="tiktak",
-                 clock=1.06, kit=1.04, drums=0.85, room=0.14),
-    "drift": dict(bpm=86, seed=79, swing=0.2, grooves=("linear", "lazy"),
-                  figures=("skip", "answer"), hands=("conga", "shaker"), back="tiktak",
-                  clock=0.96, kit=0.97, drums=0.9, room=0.16),
-    "dusk": dict(bpm=82, seed=83, swing=0.26, grooves=("pocket", "halftime"),
-                 figures=("answer", "ticker"), hands=("bongo", "conga"), back="tiktak",
-                 clock=0.92, kit=0.94, drums=0.85, room=0.18),
-    "late": dict(bpm=76, seed=89, swing=0.28, grooves=("halftime", "second"),
-                 figures=("pendulum", "offbeat"), hands=("shaker", "bongo"), back="tiktak",
-                 clock=0.82, kit=0.88, drums=0.78, room=0.22),
+    "day": dict(bpm=84, seed=7, swing=0.16, key=2, chords=("home", "drift"),
+        bass=("lock", "answer"), grooves=("pocket", "linear"),
+        hands=("shaker", "conga"), kit=1.0, drums=1.0, room=0.12),
+    "bright": dict(bpm=92, seed=11, swing=0.12, key=7, chords=("climb", "float"),
+        bass=("bounce", "lock"), grooves=("strut", "pocket"),
+        hands=("bongo", "shaker"), kit=1.06, drums=1.0, room=0.1),
+    "deep": dict(bpm=76, seed=31, swing=0.22, key=3, chords=("dusk", "shade"),
+        bass=("lope", "answer"), grooves=("halftime", "lazy"),
+        hands=("conga", "shaker"), kit=0.9, drums=0.95, room=0.16),
+    "night": dict(bpm=70, seed=23, swing=0.24, key=5, chords=("float", "dusk"),
+        bass=("rest", "lope"), grooves=("lazy", "halftime"),
+        hands=("shaker", "conga"), kit=0.92, drums=0.8, room=0.2),
+    "dawn": dict(bpm=82, seed=73, swing=0.18, key=9, chords=("float", "climb"),
+        bass=("lock", "bounce"), grooves=("second", "pocket"),
+        hands=("shaker", "bongo"), kit=1.04, drums=0.85, room=0.14),
+    "drift": dict(bpm=77, seed=79, swing=0.2, key=4, chords=("drift", "home"),
+        bass=("answer", "lope"), grooves=("linear", "lazy"),
+        hands=("conga", "shaker"), kit=0.97, drums=0.9, room=0.16),
+    "dusk": dict(bpm=75, seed=83, swing=0.26, key=0, chords=("shade", "drift"),
+        bass=("lope", "lock"), grooves=("pocket", "halftime"),
+        hands=("bongo", "conga"), kit=0.94, drums=0.85, room=0.18),
+    "late": dict(bpm=68, seed=89, swing=0.28, key=2, chords=("dusk", "float"),
+        bass=("rest", "lope"), grooves=("halftime", "second"),
+        hands=("shaker", "bongo"), kit=0.88, drums=0.78, room=0.22),
     # One per goal colour
-    "apple": dict(bpm=94, seed=41, swing=0.18, grooves=("strut", "halftime"),
-                  figures=("ticker", "answer"), hands=("conga", "bongo"), back="snare",
-                  clock=1.0, kit=1.0, drums=1.0, room=0.12),
-    "amber": dict(bpm=88, seed=43, swing=0.26, grooves=("second", "linear"),
-                  figures=("gallop", "ticker"), hands=("bongo", "conga"), back="snare",
-                  clock=0.94, kit=0.96, drums=0.95, room=0.15),
-    "leaf": dict(bpm=86, seed=47, swing=0.2, grooves=("lazy", "strut"),
-                 figures=("offbeat", "skip"), hands=("conga", "shaker"), back="tiktak",
-                 clock=1.04, kit=1.02, drums=0.88, room=0.16),
-    "teal": dict(bpm=90, seed=53, swing=0.14, grooves=("linear", "pocket"),
-                 figures=("answer", "gallop"), hands=("bongo", "shaker"), back="tiktak",
-                 clock=1.08, kit=0.98, drums=0.95, room=0.14),
-    "sky": dict(bpm=102, seed=59, swing=0.1, grooves=("pocket", "second"),
-                figures=("skip", "offbeat"), hands=("shaker", "bongo"), back="tiktak",
-                clock=1.14, kit=1.08, drums=0.9, room=0.1),
-    "indigo": dict(bpm=80, seed=61, swing=0.24, grooves=("halftime", "pocket"),
-                   figures=("ticker", "pendulum"), hands=("conga", "bell"), back="tiktak",
-                   clock=0.86, kit=0.9, drums=0.88, room=0.18),
-    "plum": dict(bpm=82, seed=67, swing=0.3, grooves=("strut", "lazy"),
-                 figures=("pendulum", "gallop"), hands=("bell", "conga"), back="snare",
-                 clock=0.9, kit=0.93, drums=0.88, room=0.18),
-    "slate": dict(bpm=96, seed=71, swing=0.08, grooves=("linear", "strut"),
-                  figures=("gallop", "skip"), hands=("bell", "shaker"), back="tiktak",
-                  clock=0.98, kit=1.0, drums=1.0, room=0.06),
+    "apple": dict(bpm=88, seed=41, swing=0.18, key=0, chords=("home", "stroll"),
+        bass=("bounce", "answer"), grooves=("strut", "halftime"),
+        hands=("conga", "bongo"), kit=1.0, drums=1.0, room=0.12),
+    "amber": dict(bpm=80, seed=43, swing=0.26, key=5, chords=("stroll", "home"),
+        bass=("answer", "lock"), grooves=("second", "linear"),
+        hands=("bongo", "conga"), kit=0.96, drums=0.95, room=0.15),
+    "leaf": dict(bpm=79, seed=47, swing=0.2, key=7, chords=("float", "lift"),
+        bass=("lope", "answer"), grooves=("lazy", "strut"),
+        hands=("conga", "shaker"), kit=1.02, drums=0.88, room=0.16),
+    "teal": dict(bpm=82, seed=53, swing=0.14, key=10, chords=("lift", "shade"),
+        bass=("lock", "bounce"), grooves=("linear", "pocket"),
+        hands=("bongo", "shaker"), kit=0.98, drums=0.95, room=0.14),
+    "sky": dict(bpm=92, seed=59, swing=0.1, key=2, chords=("climb", "lift"),
+        bass=("bounce", "answer"), grooves=("pocket", "second"),
+        hands=("shaker", "bongo"), kit=1.08, drums=0.9, room=0.1),
+    "indigo": dict(bpm=73, seed=61, swing=0.24, key=3, chords=("shade", "home"),
+        bass=("lope", "lock"), grooves=("halftime", "pocket"),
+        hands=("conga", "bongo"), kit=0.9, drums=0.88, room=0.18),
+    "plum": dict(bpm=77, seed=67, swing=0.3, key=8, chords=("drift", "dusk"),
+        bass=("answer", "lope"), grooves=("strut", "lazy"),
+        hands=("bongo", "conga"), kit=0.93, drums=0.88, room=0.18),
+    "slate": dict(bpm=86, seed=71, swing=0.08, key=4, chords=("lift", "stroll"),
+        bass=("bounce", "lock"), grooves=("linear", "strut"),
+        hands=("bongo", "shaker"), kit=1.0, drums=1.0, room=0.06),
 }
 if len(sys.argv) < 3:
     raise SystemExit(__doc__)
@@ -183,19 +182,12 @@ BAR = STEP * 16
 rng = np.random.default_rng(V["seed"])
 
 # ── The arrangement ──────────────────────────────────────────────────────────────────
-# bars, part (0 = A, 1 = B), what plays, and how the cymbal keeps time.
-SECTIONS = [
-    dict(bars=4, part=0, play="clocks", intro=True),
-    dict(bars=8, part=0, play="clocks drums", cymbal="none"),
-    dict(bars=8, part=0, play="clocks drums hands", cymbal="hat"),
-    dict(bars=8, part=1, play="clocks drums", cymbal="ride"),
-    dict(bars=4, part=1, play="clocks hands", sparse=True),
-    dict(bars=8, part=1, play="clocks drums hands", cymbal="hat"),
-    dict(bars=8, part=0, play="clocks drums hands", cymbal="ride"),
-    dict(bars=4, part=0, play="clocks", sparse=True),
-]
-BARS = sum(section["bars"] for section in SECTIONS)
-length = int((BARS * BAR + 4) * RATE)
+# One entry per round: part (0 = A, 1 = B) and what joins the tik-tak and the bass.
+# The figures take turns, so a piece opens and closes with the first one.
+ROUNDS = [(0, ""), (0, "drums"), (0, "drums hands"), (1, "drums"), (1, "drums hands"),
+          (1, "hands"), (0, "drums"), (0, "drums hands"), (0, "drums"), (0, "")]
+BARS = len(ROUNDS) * (PHRASE + ANSWER)
+length = int((BARS * BAR + 6) * RATE)
 
 
 # ── Recordings ───────────────────────────────────────────────────────────────────────
@@ -235,12 +227,10 @@ def onset_of(signal: np.ndarray) -> int:
 
 # name: seconds kept, high-pass, low-pass
 SHAPES = {
-    "kick": (0.45, 35, 5000), "snare": (0.35, 120, 7000), 
-    "hat": (0.16, 400, 8500), "half": (0.45, 400, 7500), "ride": (1.8, 350, 7000),
-    "conga": (0.4, 110, 6000), "congamute": (0.2, 130, 6000), "tumba": (0.5, 80, 5500),
+    "kick": (0.2, 60, 5000), "snare": (0.35, 120, 7000),
+    "conga": (0.3, 130, 6000), "congamute": (0.2, 130, 6000), "tumba": (0.3, 110, 5500),
     "bongohigh": (0.25, 200, 6000), "bongolow": (0.3, 150, 6000),
     "shakedown": (0.22, 500, 8000), "shakeup": (0.22, 500, 8000),
-    "cowbell": (0.25, 300, 4000), "wind": (0.6, 300, 6000),
 }
 
 
@@ -259,32 +249,12 @@ def load_drums() -> dict[str, dict[int, list[np.ndarray]]]:
             close = cut(close, onset_of(close), seconds * 1.2)
             size = min(len(hit), len(close))
             hit = hit[:size] * 0.6 + close[:size] * 0.7
-        pitch = V["clock"] if name == "wind" else V["kit"]
-        hit = soften(tuned(hit, pitch), low, high)
+        hit = soften(tuned(hit, V["kit"]), low, high)
         kit.setdefault(name, {}).setdefault(int(layer), []).append(cut(hit, onset_of(hit), seconds))
     return kit
 
 
-def load_clock(name: str, low: float, high: float, seconds: float) -> list[np.ndarray]:
-    """Every tick of a clock recording, in order (so even takes tick and odd ones tock)."""
-    signal = soften(read(os.path.join(SAMPLES, f"clock_{name}.wav")), low, high)
-    ticks, at, loud = [], 0, np.abs(signal).max()
-    while at < len(signal) - seconds * RATE:
-        window = np.abs(signal[at : at + RATE])
-        hit = int(np.argmax(window > 0.5 * window.max()))
-        if window.max() > 0.12 * loud:
-            ticks.append(cut(tuned(signal[max(0, at + hit - 100) : at + hit + RATE // 2],
-                                   V["clock"]), int(100 / V["clock"]), seconds))
-        at += hit + int(0.7 * RATE)
-    return ticks
-
-
-drums = load_drums()
-mantel = load_clock("mantel", 1100, 5000, 0.12)  # without the knock of its wooden case
-alarm = load_clock("alarm", 700, 6000, 0.1)
-
-
-def gentle(hit: np.ndarray, seconds: float = 0.003) -> np.ndarray:
+def gentle(hit: np.ndarray, seconds: float) -> np.ndarray:
     """Rounds off the front of a hit, so it ticks instead of tapping."""
     start = max(0, int(np.argmax(np.abs(hit) > 0.15)) - 40)
     soft = hit[start:].copy()
@@ -293,35 +263,103 @@ def gentle(hit: np.ndarray, seconds: float = 0.003) -> np.ndarray:
     return soft / np.abs(soft).max()
 
 
-def blend(small: list[np.ndarray], large: list[np.ndarray], pitch: float) -> list[np.ndarray]:
-    """The alarm clock's light tick with a little of the mantel clock's, at one pitch."""
-    takes = []
-    for index, tick_take in enumerate(small):
-        light, full = gentle(tuned(tick_take, pitch)), gentle(tuned(large[index % len(large)], pitch))
-        both = np.zeros(max(len(light), len(full)))
-        both[: len(light)] += light
-        both[: len(full)] += 0.35 * full
-        takes.append(both / np.abs(both).max())
-    return takes
+CLEAN = 45  # dB between the watch's ticks and the noise of its recording
 
 
-TIK = blend(alarm[0::2], mantel[0::2], 1.08)  # the lighter one
-TAK = blend(alarm[1::2], mantel[1::2], 0.8)  # the same clock, a little lower
+def load_watch() -> list[np.ndarray]:
+    """The eight most compact and most similar ticks of the watch, as it sounds at the ear."""
+    path = os.path.join(SAMPLES, "watch.wav")
+    signal = soften(read(path), 1200, 7000)
+    size = int(0.002 * RATE)
+    levels = np.sqrt((signal[: len(signal) // size * size].reshape(-1, size) ** 2).mean(axis=1))
+    clean = 20 * np.log10(np.percentile(levels, 99.7) / (np.percentile(levels, 15) + 1e-9))
+    if clean < CLEAN:
+        raise SystemExit(f"{path}: ticks are only {clean:.0f} dB above the noise; "
+                         f"below {CLEAN} dB they sound like static. Use a cleaner recording.")
+    found, at = [], 0
+    while at < len(signal) - RATE:
+        window = np.abs(signal[at : at + RATE])
+        hit = at + int(np.argmax(window > 0.25 * window.max()))
+        tick = signal[max(0, hit - int(0.003 * RATE)) : hit + int(0.09 * RATE)].copy()
+        energy = np.cumsum(tick**2) / (tick**2).sum()
+        rings = np.searchsorted(energy, 0.95) - np.searchsorted(energy, 0.05)
+        power = np.abs(np.fft.rfft(tick, 8192)) ** 2
+        colour = (power * np.fft.rfftfreq(8192, 1 / RATE)).sum() / power.sum()
+        found.append((rings, colour, tick))
+        at = hit + int(0.6 * RATE)
+    compact = sorted(found, key=lambda entry: entry[0])[: len(found) // 2]
+    usual = np.median([colour for _, colour, _ in compact])
+    chosen = sorted(compact, key=lambda entry: abs(entry[1] - usual))[:8]
+    out = []
+    for _, _, tick in chosen:
+        ramp = int(0.002 * RATE)
+        tick[:ramp] *= 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, ramp))
+        tick *= 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, len(tick)))
+        out.append(tick / np.abs(tick).max())
+    return out
+
+
+def mistuning(take: np.ndarray, pitch: int) -> float | None:
+    """How many semitones a note is off, or None if its loudest partial is not its own."""
+    part = take[4000 : 4000 + 32768]
+    size = 1 << 19
+    power = np.abs(np.fft.rfft(part * np.hanning(len(part)), size)) ** 2
+    base = 440 * 2 ** ((pitch - 69) / 12) * size / RATE
+    offs, weights = [], []
+    for partial in range(1, 5):
+        low, high = (int(base * partial * 2 ** (side / 12)) for side in (-0.7, 0.7))
+        at = low + int(power[low:high].argmax())
+        offs.append(12 * np.log2(at / (base * partial)))
+        weights.append(power[at])
+    if max(weights) < 0.9 * power[int(base * 0.5) : int(base * 8)].max():
+        return None
+    return float(np.average(offs, weights=weights))
+
+
+def load_notes(name: str, octave: int, low: float, high: float) -> dict[int, list[np.ndarray]]:
+    """MIDI pitch → takes of a played note. `octave` corrects the file names; each take is tuned."""
+    notes: dict[int, list[np.ndarray]] = {}
+    for path in sorted(glob.glob(os.path.join(SAMPLES, f"{name}_*.wav"))):
+        pitch = int(os.path.basename(path).split("_")[1]) + octave
+        signal = read(path)[: 6 * RATE]
+        take = signal[max(0, onset_of(signal) - int(0.006 * RATE)) :]
+        # Nothing below the note itself: no thump, no rumble.
+        for _ in range(3):
+            take = soften(take, max(low, 0.6 * 440 * 2 ** ((pitch - 69) / 12)), 20000)
+        for _ in range(2):
+            off = mistuning(take, pitch)
+            if off is not None:
+                take = tuned(take, 2 ** (-off / 12))
+        if off is None or abs(off) > 0.1:
+            continue  # a rattling or bending take
+        take = soften(take, low, high)
+        ramp = int(0.003 * RATE)
+        take[:ramp] *= np.linspace(0, 1, ramp)
+        # Even out the strength from note to note, as a careful player would.
+        take /= np.sqrt((take[: int(0.4 * RATE)] ** 2).mean())
+        notes.setdefault(pitch, []).append(take)
+    return notes
+
+
+drums = load_drums()
+bass_notes = load_notes("ebass", -12, 45, 750)
+WATCH_PITCH = {"i": 1.12, "e": 1.0, "a": 0.8}
+watch = load_watch()
+TICKS = {mark: [tuned(tick, pitch) for tick in watch] for mark, pitch in WATCH_PITCH.items()}
 for name in ("conga", "congamute", "tumba", "bongohigh", "bongolow"):
     # Fingertips rather than taps.
     drums[name] = {layer: [gentle(take, 0.008) for take in takes]
                    for layer, takes in drums[name].items()}
-drums["tik"], drums["tak"] = {1: TIK}, {1: TAK}
-watch = soften(tuned(read(os.path.join(SAMPLES, "clock_watch.wav")), V["clock"]), 900, 7500)
-watch = cut(watch, onset_of(watch), 0.06)
-# The watch was recorded once; small differences in speed make takes of it.
-CLOCKS = {
-    "c": [cut(tuned(watch, rate), onset_of(tuned(watch, rate)), 0.05)
-          for rate in (0.94, 0.97, 1.0, 1.03, 1.06)],
-    "k": alarm,
-    "t": TIK,
-    "T": TAK,
-}
+
+
+def note(notes: dict[int, list[np.ndarray]], pitch: int, seconds: float) -> np.ndarray:
+    """A note held for some time and then released, from the nearest recorded pitch."""
+    nearest = min(notes, key=lambda known: abs(known - pitch))
+    take = notes[nearest][int(rng.integers(len(notes[nearest])))]
+    take = tuned(take, 2 ** ((pitch - nearest) / 12))[: int((seconds + 0.1) * RATE)].copy()
+    release = min(len(take), int(0.1 * RATE))
+    take[-release:] *= 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, release))
+    return take
 
 
 # ── Placing hits ─────────────────────────────────────────────────────────────────────
@@ -338,7 +376,7 @@ class Track:
         self.sound[start : start + len(piece), 1] += piece * np.sqrt((1 + pan) / 2)
 
 
-clocks, kit, hands = Track(), Track(), Track()
+clock, kit, hands, bass, answers = (Track() for _ in range(5))
 last_take: dict[str, int] = {}
 
 
@@ -349,22 +387,24 @@ def another(name: str, takes: list[np.ndarray]) -> np.ndarray:
     return takes[last_take[name]]
 
 
+pushes: dict[tuple[int, int], float] = {}
+
+
 def moment(bar: int, step: int, lay_back: float = 0.0) -> float:
     """When a step sounds: swung, a touch human, and laid back by some milliseconds."""
     swing = V["swing"] * STEP if step % 2 else 0.0
-    return 0.05 + bar * BAR + step * STEP + swing + lay_back + rng.normal(0, 0.0025)
+    # One small push or pull per step, shared by all: a band that breathes together.
+    push = pushes.setdefault((bar, step), rng.normal(0, 0.0035))
+    return 0.05 + bar * BAR + step * STEP + swing + lay_back + push
 
 
 STRENGTH = {"X": 1.0, "x": 0.72, "o": 0.3}
 # level, pan, lay-back in seconds
 MIX = {
-    "kick": (0.62, 0.0, 0.0), "snare": (0.28, 0.06, 0.012), "tik": (0.4, 0.12, 0.008),
-    "tak": (0.44, -0.08, 0.008),
-    "hat": (0.1, 0.3, 0.003), "half": (0.1, 0.3, 0.003), "ride": (0.12, -0.35, 0.003),
+    "kick": (0.4, 0.0, 0.0), "snare": (0.28, 0.06, 0.012),
     "conga": (0.17, -0.4, 0.005), "congamute": (0.1, -0.4, 0.005), "tumba": (0.2, -0.5, 0.005),
     "bongohigh": (0.17, 0.45, 0.004), "bongolow": (0.2, 0.5, 0.004),
     "shakedown": (0.09, 0.5, 0.0), "shakeup": (0.07, 0.5, 0.0),
-    "cowbell": (0.09, -0.45, 0.004), "wind": (0.14, -0.3, 0.0),
 }
 
 
@@ -387,78 +427,89 @@ def play(track: Track, name: str, bar: int, pattern: str, level: float, leave_ou
             strike(track, name, bar, step, mark, level)
 
 
-CLOCK_MIX = {"c": (0.3, 0.35), "k": (0.34, -0.3), "t": (0.46, 0.08), "T": (0.5, -0.08)}
-
-
-def tick(bar: int, figure: str, level: float, leave_out: float) -> None:
-    for step, mark in enumerate(figure):
-        if mark == "." or (step > 0 and rng.uniform() < leave_out):
-            continue
-        gain, pan = CLOCK_MIX[mark]
-        accent = 1.12 if step % 8 == 0 else 1.0
-        clocks.place(another(mark, CLOCKS[mark]), moment(bar, step),
-                     gain * accent * rng.uniform(0.8, 1.05) * level, pan)
-
-
 # ── Playing the arrangement ──────────────────────────────────────────────────────────
-first = 0
-fills = list(rng.permutation(len(FILLS)))
-for number, section in enumerate(SECTIONS):
-    part, plays = section["part"], section["play"].split()
-    groove = GROOVES[V["grooves"][part]]
-    figure = FIGURES[V["figures"][part]]
-    # Part A uses its own percussion the first time and the other one when it comes back.
-    hand = HANDS[V["hands"][part if number < 6 else 1]]
-    has_drums = "drums" in plays
-    for offset in range(section["bars"]):
-        bar, pair = first + offset, offset % 2
-        closing = offset == section["bars"] - 1
-        turning = offset % 4 == 3
+def root_of(degree: int) -> int:
+    """The root between G1 and F sharp 2: low enough to carry, high enough not to boom."""
+    return 31 + (V["key"] + degree - 31) % 12
 
-        # Clocks
-        sparse = section.get("sparse") or (section.get("intro") and offset < 2)
-        # In the second half of a long section the answer comes first.
-        order = offset if offset < 4 else (offset + 2) % 4
-        figure_bar = SPARSE[offset % 4] if sparse else figure[order % 4]
-        tick(bar, figure_bar, 1.0 if not has_drums else 0.92, 0.0 if sparse else 0.08)
-        if section.get("intro") and offset == 0 or (section.get("sparse") and closing):
-            strike(clocks, "wind", bar, 10, "x", 1.0)  # somebody winds the clock
 
-        # Drums
-        if has_drums:
-            level = V["drums"] * (0.85 if number == 1 and offset < 4 else 1.0)
-            fill = FILLS[fills[number % len(fills)]] if closing else None
-            until = 8 if fill else 16
-            kick = groove["kick"][pair]
-            if turning and not fill:
-                kick = kick[:13] + "x.x" if rng.uniform() < 0.5 else kick[:8] + "........"
-            play(kit, "kick", bar, kick, level, until=until)
-            back = groove["back"][pair]
-            if V["back"] == "snare":
-                play(kit, "snare", bar, back, level, until=until)
-            else:  # tik in the first half of the bar, tak in the second
-                play(kit, "tik", bar, back[:8] + "." * 8, level, until=until)
-                play(kit, "tak", bar, "." * 8 + back[8:], level, until=until)
-            play(kit, "snare", bar, groove["ghost"][pair], level, leave_out=0.3, until=until)
-            if section["cymbal"] == "hat":
-                play(kit, "hat", bar, groove["hat"][pair], level, leave_out=0.06, until=until)
-                if turning and not fill:
-                    strike(kit, "half", bar, 14, "x", level)
-            elif section["cymbal"] == "ride":
-                ride = "x...x..ox...x..." if pair else "x...x...x..ox..."
-                play(kit, "ride", bar, ride, level, leave_out=0.08, until=until)
-            if fill:
-                for name, pattern in fill.items():
-                    play(kit, name, bar, pattern, level)
-        elif number == len(SECTIONS) - 1 and offset == 0:
-            strike(kit, "kick", bar, 0, "X", V["drums"])  # the groove lands, the clocks go on
+# Two answers, one bar each: X a stab, o a light drum on the way back to the figure.
+STABS = ["X..X..X...oo.o.o", "X.....X..X..o.oo"]
 
-        # Percussion, leaving room for the fill
-        if "hands" in plays:
+
+def answer(bar: int, pattern: str, level: float) -> None:
+    """The short funky sound: congas and bongos play three stabs, and a pick-up leads back."""
+    for step, mark in enumerate(pattern):
+        if mark == "X":
+            strike(kit, "kick", bar, step, "x", V["drums"])
+            strike(answers, "conga", bar, step, "X", level)
+            strike(answers, "bongohigh" if step % 2 else "bongolow", bar, step, "X", level)
+            strike(answers, "tumba", bar, step + 2, "x", level)
+        elif mark == "o":
+            strike(kit, "snare", bar, step, "o", V["drums"])
+
+
+def step_towards(pitch: int, side: int) -> int:
+    """The next note of the key below (-1) or above (1) a pitch."""
+    pitch += side
+    while (pitch - V["key"]) % 12 not in (0, 2, 4, 5, 7, 9, 11):
+        pitch += side
+    return pitch
+
+
+def walk(bar: int, pattern: str, root: int, following: int) -> None:
+    """The bass line of one bar, one note at a time."""
+    steps = [step for step, mark in enumerate(pattern) if mark != "."]
+    for step, until in zip(steps, steps[1:] + [16]):
+        mark, seconds = pattern[step], (until - step) * STEP * 0.8
+        fifth = root + 7 if root + 7 <= 45 else root - 5
+        pitch = {"5": fifth, "a": step_towards(following, -1 if following > root else 1)}.get(mark, root)
+        longest = 0.18 if mark == "r" else 0.9
+        bass.place(note(bass_notes, pitch, min(seconds, longest)), moment(bar, step, -0.004),
+                   (1.0 if mark == "R" else 0.75) * rng.uniform(0.92, 1.05), 0.0)
+
+
+def tiktak(bar: int, pattern: str) -> None:
+    """One bar of a figure. The first of each pair leads, the second answers softer."""
+    for step, mark in enumerate(pattern):
+        if mark != ".":
+            strength = (1.0 if step % 4 == 0 else 0.7) * (0.8 if mark == "e" else 1.0)
+            clock.place(another(mark, TICKS[mark]), moment(bar, step) - 0.003,
+                        strength * rng.uniform(0.93, 1.05), {"i": 0.12, "e": 0.0, "a": -0.12}[mark])
+
+
+for number, (part, joins) in enumerate(ROUNDS):
+    start = number * (PHRASE + ANSWER)
+    groove, hand = GROOVES[V["grooves"][part]], HANDS[V["hands"][(part + number // 7) % 2]]
+    harmony = CHORDS[V["chords"][part]]
+    reply = (0, 5)[number % 2]  # home, or the softer fourth
+    roots = [root_of(degree) for degree in harmony + [reply]]
+    level = V["drums"] * (0.85 if number == 1 else 1.0)
+
+    for offset in range(PHRASE):
+        bar, pair = start + offset, offset % 2
+        tiktak(bar, FIGURES[number % len(FIGURES)][pair])
+        if number > 0 or offset >= 2:  # the tik-tak opens on its own
+            style = V["bass"][part] if "drums" in joins else "rest"
+            walk(bar, BASS[style][pair], roots[offset], roots[offset + 1])
+        if "drums" in joins:
+            play(kit, "kick", bar, groove["kick"][pair], level)
+            play(kit, "snare", bar, groove["back"][pair], level * 0.85)
+            play(kit, "snare", bar, groove["ghost"][pair], level, leave_out=0.2)
+        if "hands" in joins:
             for name, patterns in hand.items():
-                play(hands, name, bar, patterns[pair], V["drums"], leave_out=0.1,
-                     until=10 if closing else 16)
-    first += section["bars"]
+                play(hands, name, bar, patterns[pair], V["drums"], leave_out=0.1)
+
+    # The answer, and the bass plays along.
+    bar = start + PHRASE
+    stabs = STABS[number // 2 % 2]
+    answer(bar, stabs, 1.0)
+    walk(bar, stabs.replace("X", "r").replace("o", "."), roots[-1], roots[-1])
+
+
+home = 31 + (V["key"] - 31) % 12
+bass.place(note(bass_notes, home, 2.0), moment(BARS, 0), 0.85, 0.0)
+answer(BARS, "X...............", 0.8)
 
 
 # ── The room: early reflections and a short, dark tail ───────────────────────────────
@@ -470,23 +521,52 @@ def room(signal: np.ndarray, seed: int) -> np.ndarray:
     for _ in range(14):
         at = own.uniform(0.004, 0.06)
         impulse[int(at * RATE)] += own.choice([-1, 1]) * np.exp(-at / 0.03) * 12
-    impulse = soften(impulse, 250, 4200)
+    impulse = soften(impulse, 200, 2800)
     impulse /= np.sqrt((impulse**2).sum())
     size = 1 << int(np.ceil(np.log2(len(signal) + len(impulse))))
     return np.fft.irfft(np.fft.rfft(signal, size) * np.fft.rfft(impulse, size), size)[: len(signal)]
 
 
-# The clocks lead; the kit is the background and the hands only colour it.
-kit.sound *= 0.6
-hands.sound *= 0.9
-dry = clocks.sound + kit.sound + hands.sound
-wet = np.stack([room(dry[:, 0], 1), room(dry[:, 1], 2)], axis=1)
-stereo = dry + wet * V["room"] * 1.6
 
-# Gentle tape-like saturation rounds off the peaks.
-stereo /= np.percentile(np.abs(stereo), 99.95)
-stereo = np.tanh(stereo * 0.9)
-stereo *= 0.89 / np.abs(stereo).max()
+CLOCK_PEAK = 5.2  # against an average level of 1 for drums and bass
+
+
+def together(sound: np.ndarray) -> np.ndarray:
+    """Gentle compression of the whole band, so its parts move as one."""
+    hop = 220
+    frames = np.abs(sound).max(axis=1)[: len(sound) // hop * hop].reshape(-1, hop)
+    level = np.sqrt((frames**2).mean(axis=1)) + 1e-9
+    held, current = np.empty_like(level), 0.0
+    for index, value in enumerate(level):
+        speed = 0.3 if value > current else 0.03  # about 15 ms to react, 170 ms to let go
+        current += (value - current) * speed
+        held[index] = current
+    threshold = np.percentile(held, 50)
+    gain = np.minimum(1, (held / threshold + 1e-9) ** -0.25)
+    return sound * np.interp(np.arange(len(sound)), np.arange(len(gain)) * hop, gain)[:, None]
+
+
+def loudness(sound: np.ndarray) -> float:
+    """The average level while something plays, with the lowest bass counting less."""
+    heard = soften(sound.sum(axis=1), 90, 16000)
+    frames = heard[: len(heard) // 4410 * 4410].reshape(-1, 4410)
+    power = (frames**2).mean(axis=1)
+    return float(np.sqrt(power[power > power.max() * 1e-3].mean()))
+
+
+# The mix: the tik-tak in front, drums and bass behind it.
+kit_sound = kit.sound * 0.9 + hands.sound * 0.8
+parts_mix = {"clock": clock.sound * CLOCK_PEAK,
+             "drums": kit_sound / loudness(kit_sound) * 0.58 * V["drums"],
+             "bass": bass.sound / loudness(bass.sound) * 0.6,
+             "answer": answers.sound / loudness(answers.sound) * 0.72}
+# Everyone plays in the same room.
+SENDS = {"clock": 0.45, "drums": 0.6, "bass": 0.25, "answer": 0.6}
+sent = sum(parts_mix[name] * share for name, share in SENDS.items())
+wet = np.stack([room(sent[:, 0], 1), room(sent[:, 1], 2)], axis=1)
+stereo = together(sum(parts_mix.values()) + wet * (0.06 + V["room"]) * 1.8)
+scale = 0.8 / np.abs(stereo).max()
+stereo *= scale
 
 
 def write(path: str, data: np.ndarray) -> None:
@@ -500,9 +580,8 @@ def write(path: str, data: np.ndarray) -> None:
 stems = os.environ.get("TICKER_STEMS")
 if stems:
     os.makedirs(stems, exist_ok=True)
-    scale = 0.89 / np.abs(dry).max()
-    for name, track in (("clocks", clocks), ("drums", kit), ("hands", hands)):
-        write(os.path.join(stems, f"{VARIANT}-{name}.wav"), track.sound * scale)
+    for name, track in parts_mix.items():
+        write(os.path.join(stems, f"{VARIANT}-{name}.wav"), track * scale)
 
 # Trim the tail once it has rung out.
 quiet = np.where(np.abs(stereo).max(axis=1) > 0.002)[0]

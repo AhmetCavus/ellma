@@ -8,6 +8,7 @@ import {
   dateGroupOf,
   EMPTY_GOALS_FILTER,
   EMPTY_TODAY_FILTER,
+  auroraStops,
   focusColors,
   goalAttention,
   groupGoals,
@@ -313,4 +314,21 @@ test("focusColors: every colour of a wide multiple focus appears", () => {
   const steps = goals.map((entry) => task(entry.title, entry.id, null));
   const multi = { taskId: null, goalId: null, taskIds: steps.map((s) => s.id) };
   assert.deepEqual(focusColors(multi, goals, steps), [...colors]);
+});
+
+test("auroraStops: spreads the colours in order, and every one shows", () => {
+  assert.deepEqual(auroraStops([]), Array(8).fill(null));
+  assert.deepEqual(auroraStops(["teal"]), Array(8).fill("teal"));
+  assert.deepEqual(auroraStops(["apple", "sky"]), [
+    ...Array(4).fill("apple"),
+    ...Array(4).fill("sky"),
+  ]);
+
+  const five = ["apple", "amber", "leaf", "teal", "sky"] as const;
+  const stops = auroraStops(five);
+  assert.equal(stops.length, 8);
+  assert.deepEqual([...new Set(stops)], [...five]);
+
+  const eight = [...five, "indigo", "plum", "slate"] as const;
+  assert.deepEqual(auroraStops(eight), [...eight]);
 });

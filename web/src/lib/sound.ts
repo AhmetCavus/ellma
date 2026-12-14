@@ -121,8 +121,8 @@ export function playChime(): void {
 }
 
 /**
- * The focus sound is 16 "ticker" pieces that ship with the app in `public/sounds`: a
- * ci-ki groove on real clocks over a relaxed, funky drum kit (recordings only), arranged for
+ * The focus sound is 16 "ticker" pieces that ship with the app in `public/sounds`: tik-tak
+ * figures on a real watch over a relaxed, funky bass and drum kit (recordings only), arranged for
  * ellma with `docs/sound/compose-ticker.py`. Eight suit a time of day and eight belong to the goal
  * colours. `nextFocusTrack` (shared) picks the order: a focus on goals opens with its goal's
  * piece and alternates goal pieces with time-of-day pieces; a focus without a goal plays the
@@ -130,7 +130,7 @@ export function playChime(): void {
  * downloaded only when it is about to play.
  */
 function trackFile(track: FocusTrack): string {
-  return `clock-${track === "ticker" ? "day" : track}.mp3`;
+  return `watch-${track === "ticker" ? "day" : track}.mp3`;
 }
 
 /** The pieces are levelled alike (−24 LUFS); this keeps them well under the other sounds. */
