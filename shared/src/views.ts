@@ -270,3 +270,18 @@ export function focusColors(
   }
   return colors;
 }
+
+/** How many colours lie along the aurora behind Focus Mode, whatever the number of goals. */
+export const AURORA_STOPS = 8;
+
+/**
+ * Spreads a focus's colours over the aurora's stops, in order and as evenly as they fit, so
+ * every colour shows and lists of different lengths fade into each other. `null` stands for
+ * the apple accent of a focus without a goal.
+ */
+export function auroraStops(colors: readonly GoalColor[]): (GoalColor | null)[] {
+  return Array.from(
+    { length: AURORA_STOPS },
+    (_, stop) => colors[Math.floor((stop * colors.length) / AURORA_STOPS)] ?? null,
+  );
+}
