@@ -13,12 +13,12 @@ mkdir -p "$out"
 
 for variant in day bright deep night dawn drift dusk late \
   apple amber leaf teal sky indigo plum slate; do
-  name=clock-$variant
+  name=watch-$variant
   wav=$(dirname "$samples")/$name.wav
   python3 "$here/compose-ticker.py" "$samples" "$wav" "$variant"
   loudness=$(ffmpeg -nostdin -hide_banner -nostats -i "$wav" -af ebur128 -f null - 2>&1 |
     awk '$1 == "I:" { value = $2 } END { print value }')
   gain=$(awk -v value="$loudness" 'BEGIN { print -24 - value }')
   ffmpeg -nostdin -v error -y -i "$wav" -af "volume=${gain}dB" -map_metadata -1 \
-    -c:a libmp3lame -b:a 112k -f mp3 - >"$out/$name.mp3"
+    -c:a libmp3lame -b:a 128k -f mp3 - >"$out/$name.mp3"
 done

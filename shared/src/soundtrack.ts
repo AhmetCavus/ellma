@@ -1,8 +1,8 @@
 import { GOAL_COLORS, type GoalColor } from "./contracts.js";
 
 /**
- * The focus sound is a set of "ticker" pieces: a ci-ki groove on real clocks over a
- * relaxed, funky drum kit (recordings only; no chords, bass or melody), arranged for ellma with
+ * The focus sound is a set of "ticker" pieces: tik-tak figures on a real watch over a
+ * relaxed, funky bass and drum kit (recordings only; no chords or melody), arranged for ellma with
  * `docs/sound/compose-ticker.py`. Eight pieces suit a time of day, and each goal colour has a
  * piece of its own. This decides the order a session plays them in; the web app loads and
  * schedules the files.
