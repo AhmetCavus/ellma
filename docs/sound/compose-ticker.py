@@ -239,8 +239,8 @@ def load_drums() -> dict[str, dict[int, list[np.ndarray]]]:
     kit: dict[str, dict[int, list[np.ndarray]]] = {}
     for path in sorted(glob.glob(os.path.join(SAMPLES, "*_v*_r*.wav"))):
         name, layer, take = re.match(r"(\w+)_v(\d+)_r(\d+)", os.path.basename(path)).groups()
-        if name == "kickclose":
-            continue  # mixed into "kick" below
+        if name not in SHAPES:
+            continue  # "kickclose" is mixed into "kick" below; older sample folders hold retired ones
         seconds, low, high = SHAPES[name]
         signal = read(path)
         hit = cut(signal, onset_of(signal), seconds * 1.2)
