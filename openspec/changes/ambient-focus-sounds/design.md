@@ -30,7 +30,9 @@ ellma's focus sound is a playlist of MP3 files scheduled ahead (`lib/sound.ts`, 
 
 **9. Dark stage.** The Focus page asks `PreferencesProvider` for the dark theme while it is mounted; the stored choice is untouched.
 
-**10. Nothing is deleted.** The MP3 pieces and the composer move to `docs/sound/retired`.
+**10. Denser panel.** llmon's aurora is much brighter than the former one, so the panel covers more of it and muted texts are lighter; otherwise small texts fall below the required contrast during a wave of light.
+
+**11. Nothing is deleted.** The MP3 pieces and the composer move to `docs/sound/retired`.
 
 ## Risks / Trade-offs
 

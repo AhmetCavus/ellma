@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Renders all 16 focus pieces, levels them to -24 LUFS and writes them as MP3.
 #
-#     docs/sound/render-all.sh <sample folder> [output folder, default web/public/sounds]
+#     docs/sound/retired/watch/render-all.sh <sample folder> [output folder, default: the script folder]
 #
 # Needs python3 with numpy and ffmpeg. Fetch the samples first with fetch-samples.sh.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 samples=${1:?usage: render-all.sh <sample folder> [output folder]}/wav
-out=${2:-$here/../../web/public/sounds}
+out=${2:-$here}
 mkdir -p "$out"
 
 for variant in day bright deep night dawn drift dusk late \

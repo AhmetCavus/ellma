@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { isLocale, LOCALES, preferredLocale, type Copy, type Locale } from "@ellma/shared";
 import { readStored, writeStored } from "./storage";
 
@@ -11,6 +19,8 @@ type Preferences = {
   setLocale: (locale: Locale) => void;
   setTheme: (theme: ThemeChoice) => void;
   toggleTheme: () => void;
+  /** See `useDarkStage`. */
+  setDarkStage: (dark: boolean) => void;
 };
 
 const PreferencesContext = createContext<Preferences | null>(null);
@@ -32,19 +42,22 @@ function prefersDark(): boolean {
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
   const [theme, setThemeState] = useState<ThemeChoice>(initialTheme);
+  const [darkStage, setDarkStage] = useState(false);
 
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
 
-  useEffect(() => {
+  // Before the first paint, so a page that asks for the dark stage never flashes light.
+  useLayoutEffect(() => {
     const root = document.documentElement;
-    if (theme === "system") {
+    const shown = darkStage ? "dark" : theme;
+    if (shown === "system") {
       delete root.dataset.theme;
     } else {
-      root.dataset.theme = theme;
+      root.dataset.theme = shown;
     }
-  }, [theme]);
+  }, [darkStage, theme]);
 
   const value = useMemo<Preferences>(() => {
     const setLocale = (next: Locale) => {
@@ -65,6 +78,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
         const dark = theme === "dark" || (theme === "system" && prefersDark());
         setTheme(dark ? "light" : "dark");
       },
+      setDarkStage,
     };
   }, [locale, theme]);
 
@@ -77,4 +91,13 @@ export function usePreferences(): Preferences {
     throw new Error("usePreferences must be used inside PreferencesProvider.");
   }
   return value;
+}
+
+/** Shows the dark theme while the calling page is open; the chosen theme stays as it is. */
+export function useDarkStage(): void {
+  const { setDarkStage } = usePreferences();
+  useLayoutEffect(() => {
+    setDarkStage(true);
+    return () => setDarkStage(false);
+  }, [setDarkStage]);
 }

@@ -1,27 +1,22 @@
 import { useEffect, useRef } from "react";
-import { isRemindable, reminderDueAt, type GoalColor, type GuideStep } from "@ellma/shared";
+import { isRemindable, reminderDueAt, type GuideStep } from "@ellma/shared";
+import { playAmbience, stopAmbience } from "./ambience";
 import { useSettings } from "./settings";
-import { playSound, setAmbienceColors, startAmbience, stopAmbience } from "./sound";
+import { playSound } from "./sound";
 
 /**
- * Plays the focus soundscape for as long as a session runs and the person wants it, with
- * the pieces of the session's goal colours (see `focusColors`).
+ * Plays the chosen ambient sound for as long as a session runs and the person wants it. A new
+ * choice blends in while the old sound fades out.
  */
-export function useFocusAmbience(focusing: boolean, goalColors: readonly GoalColor[]): void {
-  const { ambience } = useSettings();
-  const colorsKey = goalColors.join(" ");
-  const latestColors = useRef(goalColors);
-  latestColors.current = goalColors;
+export function useFocusAmbience(focusing: boolean): void {
+  const { ambience, focusSound } = useSettings();
+  const playing = focusing && ambience;
   useEffect(() => {
-    if (!focusing || !ambience) {
-      return;
+    if (playing) {
+      void playAmbience(focusSound);
     }
-    startAmbience(latestColors.current);
-    return stopAmbience;
-  }, [ambience, focusing]);
-  useEffect(() => {
-    setAmbienceColors(latestColors.current);
-  }, [colorsKey]);
+  }, [focusSound, playing]);
+  useEffect(() => (playing ? stopAmbience : undefined), [playing]);
 }
 
 function isAway(): boolean {

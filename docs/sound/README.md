@@ -1,32 +1,5 @@
 # Focus sound
 
-The 16 focus pieces in `web/public/sounds` are arranged by `compose-ticker.py` from recordings of a real wristwatch, an electric bass and drums.
+The ambient sounds of a focus are generated in the browser by `web/src/lib/soundscapes.ts`; there are no audio files and no licences to track.
 
-The watch leads with three figures in turn. Each plays twice, a short drum break answers, and the next one follows; after the third it starts again. Bass and drums play along in the background.
-
-1. ci ci ca ca ci ci ca, ce ce, ce ce
-2. ca ca ci ci ca ca ce, ci ci, ci
-3. ce ci ca ca ce ci ca, ca ca, ca
-
-```bash
-docs/sound/fetch-samples.sh <folder>   # once: downloads the recordings (curl, ffmpeg)
-docs/sound/render-all.sh <folder>      # renders, levels to −24 LUFS and writes the MP3 files (python3 with numpy, ffmpeg)
-```
-
-Browsers keep the files for a week. When the pieces change noticeably, give them new file names (`trackFile` in `web/src/lib/sound.ts` and `render-all.sh`).
-
-## Recordings
-
-None of them needs attribution; they are listed so the licences can be checked.
-
-| Sound | Source | Licence |
-| --- | --- | --- |
-| Watch | [Watch Ticking, Freesound 439638](https://freesound.org/s/439638/) | CC0 |
-| Electric bass | [Black And Blue Basses](https://github.com/sfzinstruments/karoryfer.black-and-blue-basses) | CC0 |
-| Drum kit, hand percussion | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | CC0 |
-
-The watch recording is Freesound's public MP3 preview, because the original needs a login.
-
-A tick is brought to full level, and the hiss of its recording with it. Hiss that switches on and off with every tick sounds like a walkie-talkie, so `compose-ticker.py` stops when a watch recording's ticks stand less than 45 dB above its noise.
-
-`retired/` keeps the earlier pendulum pieces.
+`retired/` keeps the former pieces: `watch/` (watch, bass and drums, with their composer and sources), `chords/` and the pendulum pieces. The app does not use them.

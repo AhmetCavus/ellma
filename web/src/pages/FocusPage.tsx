@@ -1,14 +1,10 @@
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
-import {
+  FOCUS_SOUNDS,
   focusColors,
   formatClock,
+  isFocusSound,
+  nextFocusSound,
   reviewWeek,
   sessionSeconds,
   startOfWeek,
@@ -20,10 +16,10 @@ import { FocusAurora } from "../components/FocusAurora";
 import { GoalApple } from "../components/GoalApple";
 import { GoalTag } from "../components/GoalDot";
 import { Icon } from "../components/Icon";
-import { usePreferences } from "../lib/preferences";
+import { useFocusStage } from "../lib/focusStage";
+import { useDarkStage, usePreferences } from "../lib/preferences";
 import { navigate } from "../lib/router";
 import { updateSettings, useSettings } from "../lib/settings";
-import { onTrackChange, playingTrack, skipAmbienceTrack } from "../lib/sound";
 import { isPlainShortcut } from "../lib/shortcuts";
 import { useNow, useStore, type FocusResult } from "../lib/store";
 
@@ -120,7 +116,44 @@ function FocusDone({ outcome, onAgain }: { outcome: Outcome; onAgain: () => void
   );
 }
 
+/** The ambient sound of the running focus: choose it from the list or go to the next one. */
+function FocusSoundPicker() {
+  const { copy } = usePreferences();
+  const { focusSound } = useSettings();
+  const next = nextFocusSound(focusSound);
+  return (
+    <div className="focus-scene">
+      <Icon name="speaker" size={14} />
+      <select
+        value={focusSound}
+        aria-label={copy.focus.chooseSound}
+        onChange={(event) => {
+          const chosen = event.target.value;
+          if (isFocusSound(chosen)) {
+            updateSettings({ focusSound: chosen });
+          }
+        }}
+      >
+        {FOCUS_SOUNDS.map((sound) => (
+          <option key={sound} value={sound}>
+            {copy.focus.soundNames[sound]}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        onClick={() => updateSettings({ focusSound: next })}
+        aria-label={copy.focus.nextSound}
+        title={`${copy.focus.nextSound}: ${copy.focus.soundNames[next]}`}
+      >
+        <Icon name="skip" size={14} />
+      </button>
+    </div>
+  );
+}
+
 export function FocusPage() {
+  useDarkStage();
   const { copy } = usePreferences();
   const store = useStore();
   const now = useNow(1000, Boolean(store.active));
@@ -129,7 +162,6 @@ export function FocusPage() {
   const [failed, setFailed] = useState<"" | "save" | "pause" | "resume">("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const { ambience } = useSettings();
-  const track = useSyncExternalStore(onTrackChange, playingTrack);
   const active = store.active;
   const paused = active ? null : store.paused;
   // The focus on screen: running, or paused with its time already saved.
@@ -142,6 +174,11 @@ export function FocusPage() {
   const goal = multi
     ? undefined
     : store.goals.find((entry) => entry.id === (run?.goalId ?? task?.goalId));
+  const stage = useFocusStage({
+    session: active,
+    finished: Boolean(outcome) && !run,
+    ticked: multi ? multiTasks.filter((entry) => entry.doneAt).length : null,
+  });
   const runColors = focusColors(run, store.goals, store.tasks);
   const heading = multi
     ? copy.focus.multiTitle(multiIds.length)
@@ -240,7 +277,7 @@ export function FocusPage() {
       className={`focus-screen ${paused ? "is-paused" : ""}`}
       style={{ "--focus-tint": tint } as CSSProperties}
     >
-      <FocusAurora colors={colors} paused={Boolean(paused)} />
+      <FocusAurora colors={colors} paused={Boolean(paused)} moving={stage.moving} cue={stage.cue} />
       <button
         type="button"
         className="icon-button focus-exit"
@@ -249,6 +286,15 @@ export function FocusPage() {
         title={copy.focus.exit}
       >
         <Icon name="close" />
+      </button>
+      <button
+        type="button"
+        className="icon-button focus-motion"
+        onClick={stage.toggleMotion}
+        aria-label={stage.moving ? copy.focus.motionOff : copy.focus.motionOn}
+        title={stage.moving ? copy.focus.motionOff : copy.focus.motionOn}
+      >
+        <Icon name={stage.moving ? "motion" : "motionOff"} />
       </button>
       {active && (
         <button
@@ -321,6 +367,7 @@ export function FocusPage() {
           <div className="focus-clock" aria-live="off">
             {formatClock(elapsed)}
           </div>
+          {active && ambience && <FocusSoundPicker />}
           {paused && <p className="muted focus-paused-note">{copy.focus.pausedNote}</p>}
           {failed && (
             <p className="alert error" role="alert">
@@ -385,18 +432,6 @@ export function FocusPage() {
               </div>
             )}
           </div>
-          {active && ambience && track && (
-            <button
-              type="button"
-              className="focus-scene"
-              onClick={skipAmbienceTrack}
-              title={copy.focus.nextTrack}
-              aria-label={`${copy.focus.scenes[track]}. ${copy.focus.nextTrack}`}
-            >
-              <Icon name="speaker" size={14} /> {copy.focus.scenes[track]}
-              <Icon name="chevronRight" size={12} />
-            </button>
-          )}
         </div>
       ) : (
         <form

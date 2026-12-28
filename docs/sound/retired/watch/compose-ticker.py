@@ -9,11 +9,11 @@ Each plays twice (four bars), then a short, funky drum break answers (one bar) a
 follows. An electric bass and a relaxed, funky drum kit play along in the background. Nothing is
 synthesised: every sound is a recording (all CC0, see README.md), and the tik-tak is a wristwatch.
 
-    docs/sound/fetch-samples.sh <folder>                       # once
-    python3 docs/sound/compose-ticker.py <folder>/wav out.wav [variant]
+    docs/sound/retired/watch/fetch-samples.sh <folder>                       # once
+    python3 docs/sound/retired/watch/compose-ticker.py <folder>/wav out.wav [variant]
 
 Set TICKER_STEMS=<dir> to also write every part as separate WAV files.
-docs/sound/render-all.sh levels all 16 and saves them as web/public/sounds/watch-<variant>.mp3.
+docs/sound/retired/watch/render-all.sh levels all 16 and saves them as web/public/sounds/watch-<variant>.mp3.
 
 The figures share their rhythm, so the band keeps its groove under all of them: the kick and the
 bass play on steps of the figures, the snare on the backbeat, all low and plain. Everyone shares

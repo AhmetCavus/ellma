@@ -2,7 +2,7 @@
 # Downloads the recordings that compose-ticker.py plays and converts them to 44.1 kHz WAV.
 # All of them are CC0, so the finished pieces are free to ship (see README.md).
 #
-#     docs/sound/fetch-samples.sh <folder>
+#     docs/sound/retired/watch/fetch-samples.sh <folder>
 #
 # Needs curl and ffmpeg. The folder is not part of the repository; about 90 MB.
 set -euo pipefail
