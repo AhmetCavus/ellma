@@ -1057,10 +1057,16 @@ button:disabled {
   right: 20px;
 }
 
-.focus-sound {
+.focus-motion {
   position: absolute;
   top: 20px;
   right: 68px;
+}
+
+.focus-sound {
+  position: absolute;
+  top: 20px;
+  right: 116px;
 }
 
 .focus-center {
@@ -2652,6 +2658,9 @@ li:not(.journey-done) > button.journey-node:hover {
   display: flex;
   align-items: center;
   gap: 6px;
+  padding: 4px 12px 4px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
   color: var(--muted);
   font-size: 0.82rem;
 }
@@ -3735,31 +3744,39 @@ li:not(.journey-done) > button.journey-node:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 10px;
-  padding: 4px 10px;
-  border: 1px solid transparent;
+  margin-bottom: 10px;
+  padding: 2px 4px 2px 12px;
+  border: 1px solid var(--line);
   border-radius: 999px;
-  background: none;
   color: var(--muted);
-  font: inherit;
   font-size: 0.86rem;
-  cursor: pointer;
-  transition:
-    color 0.2s ease,
-    border-color 0.2s ease,
-    background 0.2s ease;
 }
 
-/* The track label switches to the next piece; it shows that it can on hover and focus. */
-.focus-scene:hover,
-.focus-scene:focus-visible {
-  border-color: color-mix(in srgb, var(--focus-tint) 35%, var(--line));
-  background: color-mix(in srgb, var(--surface) 60%, transparent);
+.focus-scene select,
+.focus-scene button {
+  min-height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.focus-scene button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+}
+
+.focus-scene select:hover,
+.focus-scene button:hover {
   color: var(--text);
 }
 
-.focus-scene .icon:last-child {
-  opacity: 0.6;
+.focus-scene option {
+  background: var(--surface);
+  color: var(--text);
 }
 
 /* ───────── Filter bar shared by Goals and Today ───────── */
@@ -4421,10 +4438,11 @@ li:not(.journey-done) > button.journey-node:hover {
 
 /* ───────── Focus mode: ambience ───────── */
 /*
- * An aurora in the goals' colours waves behind a frosted panel (components/FocusAurora.tsx).
- * Until its canvas draws, and where it cannot, a still gradient over the same colours
- * (`--focus-flow`) shows. `--focus-tint` is the first colour; it is registered, so a change of
- * goal fades instead of jumping.
+ * An aurora in the goals' colours over a night sky, behind a frosted panel
+ * (components/FocusAurora.tsx). Focus mode is always dark (`useDarkStage`). Until the canvas
+ * draws, and where it cannot, a night sky with a glow in the same colours (`--focus-flow`)
+ * shows. `--focus-tint` is the first colour; it is registered, so a change of goal fades
+ * instead of jumping.
  */
 @property --focus-tint {
   syntax: "<color>";
@@ -4435,12 +4453,14 @@ li:not(.journey-done) > button.journey-node:hover {
 .focus-screen {
   isolation: isolate;
   overflow: hidden;
-  background: radial-gradient(
-    circle at 50% 30%,
-    color-mix(in srgb, var(--focus-tint) 10%, var(--bg)),
-    var(--bg) 70%
-  );
+  background: #06080e;
+  /* Small texts stay legible while a surge of light passes behind them. */
+  --muted: #cdc4bb;
   transition: --focus-tint 1.6s ease;
+}
+
+.focus-screen > .icon-button {
+  color: var(--text);
 }
 
 .focus-ambient {
@@ -4449,19 +4469,18 @@ li:not(.journey-done) > button.journey-node:hover {
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  transition:
-    opacity 1.2s ease,
-    filter 1.2s ease;
+  background: linear-gradient(to top, #11141c, #06080e);
+  transition: filter 1.2s ease;
 }
 
 .focus-ambient::before {
   position: absolute;
   inset: 0;
   background: linear-gradient(to right, var(--focus-flow));
-  opacity: 0.45;
+  opacity: 0.38;
   content: "";
-  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 85%);
-  mask-image: linear-gradient(to bottom, #000, transparent 85%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 60% at 50% 30%, #000, transparent);
+  mask-image: radial-gradient(ellipse 85% 60% at 50% 30%, #000, transparent);
 }
 
 .focus-ambient.is-drawn::before {
@@ -4475,13 +4494,33 @@ li:not(.journey-done) > button.journey-node:hover {
   height: 100%;
 }
 
-/* Paused: the light cools and holds still until the session resumes. */
-.focus-screen.is-paused .focus-ambient {
-  opacity: 0.55;
-  filter: saturate(0.35);
+/* Without the aurora the glow drifts. The person's motion choice wins over the system's. */
+.focus-ambient.is-moving::before {
+  inset: -12% -25%;
+  animation: focus-drift 16s ease-in-out infinite alternate !important;
+}
+
+@keyframes focus-drift {
+  from {
+    transform: translate(-14%, -4%) scale(1);
+    opacity: 0.26;
+  }
+  50% {
+    opacity: 0.5;
+  }
+  to {
+    transform: translate(14%, 5%) scale(1.15);
+    opacity: 0.32;
+  }
+}
+
+/* Paused: the light dims and flows slowly until the session resumes. */
+.focus-ambient.is-paused {
+  filter: brightness(0.6) saturate(0.7);
 }
 
 .focus-exit,
+.focus-motion,
 .focus-sound {
   z-index: 2;
 }
@@ -4492,7 +4531,7 @@ li:not(.journey-done) > button.journey-node:hover {
   padding: 36px 28px 32px;
   border: 1px solid color-mix(in srgb, var(--surface) 65%, transparent);
   border-radius: 28px;
-  background: color-mix(in srgb, var(--surface) 52%, transparent);
+  background: color-mix(in srgb, var(--surface) 74%, transparent);
   box-shadow:
     inset 0 1px 0 var(--glass-edge, rgb(255 255 255 / 35%)),
     0 24px 60px rgb(40 20 10 / 12%);
